@@ -1,3 +1,4 @@
+import html
 import re
 from datetime import datetime
 
@@ -24,6 +25,96 @@ def _fmt_data_br(data_str) -> str:
         return s
 
 
+ABERTA_KEY = "turmas_card_aberto"
+
+_SVG_PESSOA = (
+    '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">'
+    '<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-3.3 0-8 1.7-8 5v1h16v-1c0-3.3-4.7-5-8-5Z"/></svg>'
+)
+_SVG_GRUPO = (
+    '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">'
+    '<path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm7.5 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM9 13c-2.7 0-7 '
+    '1.3-7 4v2h14v-2c0-2.7-4.3-4-7-4Zm7.5 0c-.4 0-.8 0-1.3.1 1.1.8 1.8 1.9 1.8 3.4V19h5v-2c0-2.6-3.6-4-5.5-4Z"/></svg>'
+)
+
+_CSS_CARDS = """
+<style>
+  .tc { display:grid; grid-template-columns: 1fr auto; row-gap:.28rem; column-gap:1rem;
+        font-size:.92rem; line-height:1.3; padding:.15rem 0 .45rem; }
+  .tc-data { font-weight:700; font-size:.95rem; display:flex; align-items:center; gap:.5rem; }
+  .tc-ct, .tc-carga, .tc-qtd { text-align:right; white-space:nowrap; }
+  .tc-ct { font-size:.78rem; font-weight:600; text-transform:uppercase; letter-spacing:.04em; opacity:.7; }
+  .tc-empresa { grid-column:1 / -1; font-weight:600; font-size:1.02rem; }
+  .tc-curso, .tc-carga { opacity:.85; }
+  .tc-inst, .tc-qtd { display:flex; align-items:center; gap:.35rem; opacity:.75; font-size:.86rem; }
+  .tc-qtd { justify-content:flex-end; }
+  .tc-status { font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em;
+               padding:.1rem .5rem; border-radius:999px; }
+  .tc-status.pend { background:rgba(230,126,34,.15); color:#c0611a; }
+  .tc-status.ok { background:rgba(30,126,52,.13); color:#1e7e34; }
+  .tc-det { display:grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+            gap:.55rem 1.2rem; margin:.4rem 0 .9rem; font-size:.88rem; }
+  .tc-det div span { display:block; font-size:.7rem; font-weight:600; text-transform:uppercase;
+                     letter-spacing:.05em; opacity:.6; }
+  .tc-det code { font-size:.78rem; word-break:break-all; }
+  [class*="st-key-toggle_"] button { width:2.4rem; height:2.4rem; min-height:2.4rem; padding:0;
+      border-radius:10px; border:1px solid rgba(26,95,158,.25) !important; background:rgba(26,95,158,.07) !important; }
+  [class*="st-key-toggle_"] button:hover { background:rgba(26,95,158,.16) !important; }
+  [class*="st-key-toggle_"] button span[data-testid="stIconMaterial"] { font-size:1.5rem; color:#1a5f9e; }
+  /* mantém botão + card lado a lado também no celular */
+  [class*="st-key-card_"] > div > [data-testid="stHorizontalBlock"]:first-child,
+  [class*="st-key-card_"] [data-testid="stHorizontalBlock"]:first-of-type { flex-wrap:nowrap !important; }
+  [class*="st-key-card_"] [data-testid="stHorizontalBlock"]:first-of-type > [data-testid="stColumn"]:first-child {
+      flex:0 0 2.6rem !important; min-width:2.6rem !important; width:2.6rem !important; }
+  [class*="st-key-card_"] [data-testid="stHorizontalBlock"]:first-of-type > [data-testid="stColumn"]:last-child {
+      flex:1 1 auto !important; min-width:0 !important; }
+  @media (max-width: 640px) {
+    .tc { grid-template-columns: 1fr; }
+    .tc-ct, .tc-carga, .tc-qtd { text-align:left; justify-content:flex-start; }
+  }
+</style>
+"""
+
+
+def _esc(v) -> str:
+    return html.escape(str(v if v not in (None, "") else "—"))
+
+
+def _toggle_card(tid: str) -> None:
+    abertos: set = st.session_state.setdefault(ABERTA_KEY, set())
+    if tid in abertos:
+        abertos.discard(tid)
+    else:
+        abertos.add(tid)
+
+
+def _qtd_matriculas(t: dict) -> int:
+    m = t.get("matriculas")
+    if isinstance(m, list) and m and isinstance(m[0], dict):
+        return int(m[0].get("count") or 0)
+    return 0
+
+
+def _html_card(data_br, status_doc, ct_nome, empresa, curso, carga, instrutor, qtd) -> str:
+    status = (
+        '<span class="tc-status ok">Emitido</span>'
+        if status_doc
+        else '<span class="tc-status pend">Pendente</span>'
+    )
+    pessoas = f"{qtd} pessoa" + ("" if qtd == 1 else "s")
+    return f"""
+<div class="tc">
+  <div class="tc-data">{_esc(data_br)} {status}</div>
+  <div class="tc-ct">{_esc(ct_nome)}</div>
+  <div class="tc-empresa">{_esc(empresa)}</div>
+  <div class="tc-curso">{_esc(curso)}</div>
+  <div class="tc-carga">{_esc(carga)}</div>
+  <div class="tc-inst">{_SVG_PESSOA}{_esc(instrutor)}</div>
+  <div class="tc-qtd">{_SVG_GRUPO}{_esc(pessoas)}</div>
+</div>
+"""
+
+
 TURMAS_POR_PAGINA = 100  # teto: 100 turmas por página
 MAX_EMPRESAS_BUSCA = 200  # limite de empresas no filtro por nome/CNPJ (tamanho da URL)
 PAG_KEY = "turmas_pagina_atual"
@@ -32,7 +123,8 @@ SIG_KEY = "turmas_filtros_sig"
 _SELECT_TURMAS = (
     "id, titulo, modalidade, nivel, carga_horaria, data_treinamento, "
     "documento_emitido, created_at, instrutor_id, client_id, ct_id, "
-    "cursos(name), instrutores(id, name), clients(id, name, cnpj, sigla), cts(id, name)"
+    "cursos(name), instrutores(id, name), clients(id, name, cnpj, sigla), cts(id, name), "
+    "matriculas(count)"
 )
 _UUID_RE = re.compile(
     r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
@@ -141,7 +233,8 @@ def _render_paginacao(pagina: int, total_paginas: int, sufixo: str) -> None:
         return
     c1, c2, c3, c4, c5 = st.columns([1, 1, 3, 1, 1])
     c1.button(
-        "⏮",
+        "",
+        icon=":material/first_page:",
         key=f"pag_primeira_{sufixo}",
         disabled=pagina <= 1,
         on_click=_ir_pagina,
@@ -150,7 +243,8 @@ def _render_paginacao(pagina: int, total_paginas: int, sufixo: str) -> None:
         help="Primeira página",
     )
     c2.button(
-        "◀",
+        "",
+        icon=":material/chevron_left:",
         key=f"pag_ant_{sufixo}",
         disabled=pagina <= 1,
         on_click=_ir_pagina,
@@ -164,7 +258,8 @@ def _render_paginacao(pagina: int, total_paginas: int, sufixo: str) -> None:
         unsafe_allow_html=True,
     )
     c4.button(
-        "▶",
+        "",
+        icon=":material/chevron_right:",
         key=f"pag_prox_{sufixo}",
         disabled=pagina >= total_paginas,
         on_click=_ir_pagina,
@@ -173,7 +268,8 @@ def _render_paginacao(pagina: int, total_paginas: int, sufixo: str) -> None:
         help="Próxima página",
     )
     c5.button(
-        "⏭",
+        "",
+        icon=":material/last_page:",
         key=f"pag_ultima_{sufixo}",
         disabled=pagina >= total_paginas,
         on_click=_ir_pagina,
@@ -362,39 +458,63 @@ def render_tab_listar():
 
         _render_paginacao(pagina, total_paginas, "topo")
 
+        st.markdown(_CSS_CARDS, unsafe_allow_html=True)
+        abertos: set = st.session_state.setdefault(ABERTA_KEY, set())
+
         for t in turmas_exibir:
             tid = t.get("id")
             data_trein = str(t.get("data_treinamento", ""))[:10]
             data_br = _fmt_data_br(data_trein)
-            status_doc = t.get("documento_emitido", False)
-            curso_nome = (t.get("cursos") or {}).get("name", "N/A")
-            empresa_nome = (t.get("clients") or {}).get("name", "Sem Empresa Vinculada")
+            status_doc = bool(t.get("documento_emitido", False))
+            curso_nome = (t.get("cursos") or {}).get("name") or "Curso não informado"
+            empresa_nome = (t.get("clients") or {}).get("name") or "Sem empresa vinculada"
             empresa_id = (t.get("clients") or {}).get("id") or t.get("client_id")
             _cnpj = ((t.get("clients") or {}).get("cnpj") or "").strip()
-            empresa_cnpj_txt = f" (CNPJ {_cnpj})" if _cnpj else ""
             ct_id = (t.get("cts") or {}).get("id") or t.get("ct_id")
             ct_nome = (t.get("cts") or {}).get("name") or "—"
-            instrutor_nome = (t.get("instrutores") or {}).get("name", "N/A")
+            instrutor_nome = (t.get("instrutores") or {}).get("name") or "Sem instrutor"
             titulo = t.get("titulo") or "Sem título"
-            icon_status = "✅" if status_doc else "⚠️"
+            carga = t.get("carga_horaria") or "—"
+            qtd = _qtd_matriculas(t)
+            aberto = tid in abertos
 
-            label_expander = f"{icon_status} **{data_br}** · {empresa_nome} · {ct_nome}"
+            with st.container(border=True, key=f"card_{tid}"):
+                c_btn, c_card = st.columns([0.06, 0.94], vertical_alignment="center")
+                with c_btn:
+                    st.button(
+                        "",
+                        key=f"toggle_{tid}",
+                        icon=":material/expand_less:" if aberto else ":material/expand_more:",
+                        type="tertiary",
+                        help="Fechar detalhes" if aberto else "Abrir detalhes",
+                        on_click=_toggle_card,
+                        args=(tid,),
+                    )
+                with c_card:
+                    st.markdown(
+                        _html_card(
+                            data_br, status_doc, ct_nome, empresa_nome,
+                            curso_nome, carga, instrutor_nome, qtd,
+                        ),
+                        unsafe_allow_html=True,
+                    )
 
-            with st.expander(label_expander, expanded=False):
+                if not aberto:
+                    continue
+
+                st.divider()
                 st.markdown(
                     f"""
-* **ID:** `{tid}`
-* **Título:** {titulo}
-* **Curso:** {curso_nome}
-* **Instrutor:** {instrutor_nome}
-* **Empresa:** {empresa_nome}{empresa_cnpj_txt}
-* **CT:** {ct_nome}
-* **Data treinamento:** {data_br}
-* **Modalidade:** {t.get('modalidade') or '—'}
-* **Nível:** {t.get('nivel') or '—'}
-* **Carga:** {t.get('carga_horaria') or '—'}
-* **Documentos:** {'Emitidos' if status_doc else 'Pendentes'}
-                    """
+<div class="tc-det">
+  <div><span>Título</span>{_esc(titulo)}</div>
+  <div><span>CNPJ</span>{_esc(_cnpj)}</div>
+  <div><span>Modalidade</span>{_esc(t.get('modalidade'))}</div>
+  <div><span>Nível</span>{_esc(t.get('nivel'))}</div>
+  <div><span>Documentos</span>{'Emitidos' if status_doc else 'Pendentes'}</div>
+  <div><span>ID</span><code>{_esc(tid)}</code></div>
+</div>
+""",
+                    unsafe_allow_html=True,
                 )
 
                 c1, c2, c3, c4, c5 = st.columns(5)
@@ -402,18 +522,16 @@ def render_tab_listar():
                     if st.button(
                         "Documentos",
                         key=f"docs_{tid}",
+                        icon=":material/description:",
+                        type="primary",
                         use_container_width=True,
                     ):
-                        modal_emitir_documentacao(
-                            tid,
-                            titulo,
-                            empresa_id,
-                            ct_id,
-                        )
+                        modal_emitir_documentacao(tid, titulo, empresa_id, ct_id)
                 with c2:
                     if st.button(
                         "Editar",
                         key=f"edit_{tid}",
+                        icon=":material/edit:",
                         use_container_width=True,
                     ):
                         modal_editar_turma(tid)
@@ -421,38 +539,27 @@ def render_tab_listar():
                     if st.button(
                         "Aluno",
                         key=f"add_{tid}",
+                        icon=":material/person_add:",
                         use_container_width=True,
                     ):
                         modal_adicionar_aluno(
-                            tid,
-                            titulo,
-                            empresa_id,
-                            data_trein,
-                            t.get("carga_horaria"),
+                            tid, titulo, empresa_id, data_trein, t.get("carga_horaria")
                         )
                 with c4:
                     if st.button(
                         "Matrículas",
                         key=f"mat_{tid}",
+                        icon=":material/group:",
                         use_container_width=True,
                     ):
                         modal_editar_matriculas(tid, titulo)
                 with c5:
                     if st.button(
-                        "   Excluir",
+                        "Excluir",
                         key=f"del_{tid}",
+                        icon=":material/delete:",
                         use_container_width=True,
                     ):
-                        try:
-                            r = (
-                                supabase.table("matriculas")
-                                .select("id", count="exact")
-                                .eq("turma_id", tid)
-                                .execute()
-                            )
-                            qtd = r.count if r and r.count is not None else 0
-                        except Exception:
-                            qtd = 0
                         modal_excluir_turma(tid, titulo, qtd)
 
         _render_paginacao(pagina, total_paginas, "base")
