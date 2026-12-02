@@ -225,7 +225,7 @@ def buscar_responsavel_por_nome(nome: str) -> dict | None:
 
 
 def resolver_responsavel_art() -> dict | None:
-    """RT forçado quando a empresa possui ART (Andreia Freitas)."""
+    """RT forçado quando a turma possui ART (Andreia Freitas)."""
     r = buscar_responsavel_por_nome("Andreia Freitas")
     if r:
         return dados_resp_de_registro(r)
@@ -237,11 +237,17 @@ def resolver_responsavel(
     curso_id: str | None = None,
     responsavel_id: str | None = None,
     empresa: dict | None = None,
+    turma: dict | None = None,
 ) -> dict:
     """Resolve o RT na ordem:
-    empresa.possui_art → Andreia Freitas;
+    turma.possui_art → Andreia Freitas;
     id explícito → vínculo do curso → is_default → primeiro ativo.
     """
+    if turma and bool(turma.get("possui_art")):
+        art = resolver_responsavel_art()
+        if art:
+            return art
+    # fallback legado: flag antiga na empresa
     if empresa and bool(empresa.get("possui_art")):
         art = resolver_responsavel_art()
         if art:
