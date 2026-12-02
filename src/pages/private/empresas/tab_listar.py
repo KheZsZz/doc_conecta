@@ -8,6 +8,69 @@ from src.pages.private.empresas.helpers import mapa_grupos
 from src.pages.private.empresas.modal_editar import modal_editar_empresa
 
 
+def _contar_turmas(client_id: str) -> int:
+    try:
+        res = (
+            supabase.table("turmas")
+            .select("id", count="exact")
+            .eq("client_id", client_id)
+            .limit(1)
+            .execute()
+        )
+        return int(res.count or 0)
+    except Exception:
+        return 0
+
+
+def _excluir_empresa(eid: str) -> tuple[bool, str]:
+    """Remove empresa se não houver turmas vinculadas."""
+    try:
+        n = _contar_turmas(eid)
+        if n > 0:
+            return (
+                False,
+                f"Não é possível excluir: há {n} turma(s) vinculada(s) a esta empresa.",
+            )
+        supabase.table("clients").delete().eq("id", eid).execute()
+        return True, "Empresa excluída com sucesso."
+    except Exception as e:
+        return False, str(e)
+
+
+@st.dialog("Excluir empresa", width="small")
+def modal_excluir_empresa(eid: str, nome: str, n_turmas: int):
+    if n_turmas > 0:
+        st.error(
+            f"Não é possível excluir **{nome}**: há **{n_turmas}** turma(s) "
+            "vinculada(s). Transfira ou exclua as turmas antes."
+        )
+        if st.button("Fechar", use_container_width=True, key=f"close_del_{eid}"):
+            st.rerun()
+        return
+
+    st.warning(
+        f"Tem certeza que deseja excluir a empresa **{nome}**?\n\n"
+        "Esta ação não pode ser desfeita."
+    )
+    c1, c2 = st.columns(2)
+    with c1:
+        if st.button("Cancelar", use_container_width=True, key=f"cancel_del_emp_{eid}"):
+            st.rerun()
+    with c2:
+        if st.button(
+            "Excluir definitivamente",
+            type="primary",
+            use_container_width=True,
+            key=f"confirm_del_emp_{eid}",
+        ):
+            ok, msg = _excluir_empresa(eid)
+            if ok:
+                st.success(msg)
+                st.rerun()
+            else:
+                st.error(f"Erro ao excluir: {msg}")
+
+
 def render_tab_listar(grupos: list[dict]) -> None:
     st.subheader("Empresas e Clientes")
     nomes_grupos = mapa_grupos(grupos)
@@ -113,8 +176,6 @@ def render_tab_listar(grupos: list[dict]) -> None:
                                 flags_on.append("nasc.")
                             if emp.get("doc_mostrar_email"):
                                 flags_on.append("e-mail")
-                            if emp.get("possui_art"):
-                                flags_on.append("ART")
                             if flags_on:
                                 detalhes.append(
                                     f"**Doc:** {', '.join(flags_on)}"
@@ -164,10 +225,18 @@ def render_tab_listar(grupos: list[dict]) -> None:
                                         "doc_mostrar_email": bool(
                                             emp.get("doc_mostrar_email")
                                         ),
-                                        "possui_art": bool(
-                                            emp.get("possui_art")
-                                        ),
                                     },
+                                )
+                            if st.button(
+                                "Excluir",
+                                key=f"del_emp_{eid}",
+                                icon=":material/delete:",
+                                help="Excluir empresa",
+                                use_container_width=True,
+                            ):
+                                n_turmas = _contar_turmas(str(eid))
+                                modal_excluir_empresa(
+                                    str(eid), nome or "Empresa", n_turmas
                                 )
         else:
             st.info("ℹ️ Nenhuma empresa cadastrada no momento.")
