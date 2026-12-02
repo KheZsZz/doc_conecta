@@ -8,7 +8,7 @@ from jinja2 import Environment, FileSystemLoader
 from weasyprint import HTML, CSS
 
 from src.utils.campos_documento import aplicar_flags
-from src.utils.pdf_assets import get_template, html_para_pdf, resolver_imagem, rotulo_registro_profissional
+from src.utils.pdf_assets import get_template, html_para_pdf, nome_empresa_documento, resolver_imagem, rotulo_registro_profissional
 
 # Logo Conecta (rodapé do atestado) — sem fundo
 _LOGO_CONECTA = (
@@ -201,7 +201,7 @@ def gerar_atestado_pdf_de_arquivo(
     html_renderizado = template.render(
         LOGO_CT=ct_logo_resolvida,
         LOGO_CONECTA=resolver_imagem(_LOGO_CONECTA) or _LOGO_CONECTA,
-        EMPRESA=empresa.get("name") or "",
+        EMPRESA=nome_empresa_documento(empresa),
         ENDERECO=empresa.get("full_address") or "",
         CNPJ=empresa.get("cnpj") or "",
         CT_NOME=ct_nome,
