@@ -15,6 +15,7 @@ from src.pages.private.turmas.helpers import formatar_data_extenso
 from src.pages.private.turmas.modals.emitir_documentos.alunos import (
     alunos_para_atestado,
     alunos_para_certificado,
+    alunos_para_lista_presenca,
 )
 from src.pages.private.turmas.modals.emitir_documentos.data import (
     fetch_responsaveis,
@@ -25,6 +26,7 @@ from src.utils.atestado import gerar_atestado_pdf_de_arquivo
 from src.utils.carteirinha import gerar_carteirinhas_pdf
 from src.utils.certificado import gerar_certificados_pdf
 from src.utils.certificado_empresa import gerar_certificado_empresa_pdf
+from src.utils.lista_presenca_excel import gerar_lista_presenca_xlsx
 from src.utils.pdf_assets import empresa_e_particular
 
 # WeasyPrint é pesado; 3 workers costuma ser o melhor custo/benefício no Streamlit Cloud
@@ -357,6 +359,72 @@ def gerar_pdf_tipo(
         return None, avisos, erros + [f"Falha ao unir PDFs: {e}"]
 
 
+def _slug_arquivo(texto: str, limite: int = 60) -> str:
+    base = "".join(c if (c.isalnum() or c in " _-") else "_" for c in str(texto or "")).strip()
+    return (base.replace(" ", "_") or "turma")[:limite]
+
+
+def gerar_listas_presenca(
+    *,
+    turmas: list[dict],
+    prefetch: tuple[dict, dict, dict, dict] | None = None,
+) -> tuple[bytes | None, bool, list[str], list[str]]:
+    """Lista de presença (.xlsx, layout Conecta), uma por turma.
+
+    Retorna (bytes|None, eh_zip, avisos, erros). Uma turma -> o próprio .xlsx;
+    várias -> ZIP com um .xlsx por turma. Empresa Particular fica de fora,
+    como nos demais fluxos.
+    """
+    avisos: list[str] = []
+    erros: list[str] = []
+    if not turmas:
+        return None, False, avisos, erros
+
+    _cursos, _instrutores, empresas, mats_por_turma = prefetch or _prefetch_maps(turmas)
+
+    arquivos: list[tuple[str, bytes]] = []
+    usados: set[str] = set()
+    for turma in turmas:
+        tid = str(turma.get("id") or "")
+        titulo = turma.get("titulo") or "Turma"
+        empresa = empresas.get(str(turma.get("client_id") or ""), {})
+
+        if empresa_e_particular(empresa):
+            avisos.append(f"{titulo}: empresa Particular — sem lista de presença, ignorada.")
+            continue
+        matriculas = mats_por_turma.get(tid) or []
+        if not matriculas:
+            avisos.append(f"{titulo}: sem alunos — ignorada.")
+            continue
+        try:
+            xlsx = gerar_lista_presenca_xlsx(
+                alunos=alunos_para_lista_presenca(matriculas),
+                empresa=empresa,
+                data_treinamento=str(turma.get("data_treinamento") or "")[:10],
+            )
+        except Exception as e:
+            erros.append(f"{titulo}: {e}")
+            continue
+        nome = f"lista_presenca_{_slug_arquivo(titulo)}"
+        n, final = 2, nome
+        while final in usados:
+            final = f"{nome}_{n}"
+            n += 1
+        usados.add(final)
+        arquivos.append((f"{final}.xlsx", xlsx))
+
+    if not arquivos:
+        return None, False, avisos, erros
+    if len(arquivos) == 1:
+        return arquivos[0][1], False, avisos, erros
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for nome, dados in arquivos:
+            zf.writestr(nome, dados)
+    return buf.getvalue(), True, avisos, erros
+
+
 # Ordem e nome dos arquivos dentro do ZIP da documentação completa.
 DOCUMENTACAO_COMPLETA_ITENS: list[tuple[str, str, str]] = [
     ("cert_empresa", "certificados_empresas", "Certificados das empresas"),
@@ -413,6 +481,25 @@ def gerar_zip_documentacao_completa(
                 continue
             zf.writestr(f"{ordem:02d}_{slug}_{di}.pdf", pdf)
             qtd += 1
+
+        # 05: listas de presença (um .xlsx por turma, em subpasta)
+        listas, eh_zip, av, er = gerar_listas_presenca(turmas=turmas, prefetch=prefetch)
+        for a in av:
+            chave = a if "sem alunos" in a else f"Listas de presença — {a}"
+            if chave not in avisos_vistos:
+                avisos_vistos.add(chave)
+                avisos.append(chave)
+        erros.extend(f"Listas de presença — {e}" for e in er)
+        if listas:
+            if eh_zip:
+                with zipfile.ZipFile(io.BytesIO(listas)) as zin:
+                    for nome in zin.namelist():
+                        zf.writestr(f"05_listas_presenca_{di}/{nome}", zin.read(nome))
+            else:
+                zf.writestr(f"05_listas_presenca_{di}/lista_presenca.xlsx", listas)
+            qtd += 1
+        else:
+            avisos.append("Listas de presença: nenhum documento gerado — pasta não incluída no ZIP.")
 
     if not qtd:
         return None, avisos, erros

@@ -9,6 +9,7 @@ from src.auth.permissions import (
     is_consulta,
 )
 from src.utils.imprimir_documentacao import (
+    gerar_listas_presenca,
     gerar_pdf_tipo,
     gerar_zip_documentacao_completa,
     listar_cts,
@@ -62,23 +63,26 @@ data_ref = st.date_input(
 tipo_label = st.radio(
     "Tipo de documento*",
     options=[
-        "Documentação completa (ZIP com 1 PDF de cada tipo)",
+        "Documentação completa (ZIP com 1 PDF de cada tipo + listas)",
         "Certificados dos alunos",
         "Certificados da empresa",
         "Atestados (somente cursos que exigem)",
         "Carteirinhas",
+        "Listas de presença (Excel, 1 por turma)",
     ],
     horizontal=False,
 )
 
 TIPO_COMPLETA = "completa"
 TIPO_MAP = {
-    "Documentação completa (ZIP com 1 PDF de cada tipo)": TIPO_COMPLETA,
+    "Documentação completa (ZIP com 1 PDF de cada tipo + listas)": TIPO_COMPLETA,
     "Certificados dos alunos": "cert_alunos",
     "Certificados da empresa": "cert_empresa",
     "Atestados (somente cursos que exigem)": "atestado",
     "Carteirinhas": "carteirinhas",
+    "Listas de presença (Excel, 1 por turma)": "lista",
 }
+XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 tipo = TIPO_MAP[tipo_label]
 
 turmas = turmas_do_ct_na_data(ct_fix, data_ref)
@@ -170,9 +174,14 @@ if st.session_state.get(ss_key):
         with st.expander("Falhas", expanded=False):
             for e in meta["erros"]:
                 st.write(f"- {e}")
-    _eh_zip = st.session_state.get(ss_mime) == "application/zip"
+    _mime_ss = st.session_state.get(ss_mime)
+    _rotulo_dl = (
+        "Baixar ZIP" if _mime_ss == "application/zip"
+        else "Baixar Excel" if _mime_ss == XLSX_MIME
+        else "Baixar PDF"
+    )
     st.download_button(
-        "Baixar ZIP" if _eh_zip else "Baixar PDF",
+        _rotulo_dl,
         data=st.session_state[ss_key],
         file_name=st.session_state.get(ss_nome) or "documentacao.pdf",
         mime=st.session_state.get(ss_mime) or "application/pdf",
@@ -182,19 +191,24 @@ if st.session_state.get(ss_key):
 
 completa = tipo == TIPO_COMPLETA
 if st.button(
-    "Gerar documentação completa (ZIP)" if completa else "Gerar PDF consolidado",
+    "Gerar documentação completa (ZIP)" if completa
+    else "Gerar listas de presença" if tipo == "lista"
+    else "Gerar PDF consolidado",
     type="primary",
     use_container_width=True,
     disabled=not turmas_sel,
 ):
     ct = fetch_ct(ct_fix) or mapa_ct.get(ct_fix) or {}
     if completa:
-        with st.spinner("Gerando os 4 PDFs das turmas selecionadas (pode levar alguns minutos)..."):
+        with st.spinner("Gerando os documentos das turmas selecionadas (pode levar alguns minutos)..."):
             pdf, avisos, erros = gerar_zip_documentacao_completa(
                 turmas=turmas_sel,
                 ct=ct,
                 data_ref=data_ref,
             )
+    elif tipo == "lista":
+        with st.spinner("Gerando listas de presença..."):
+            pdf, lista_zip, avisos, erros = gerar_listas_presenca(turmas=turmas_sel)
     else:
         with st.spinner("Gerando PDF das turmas selecionadas..."):
             pdf, avisos, erros = gerar_pdf_tipo(
@@ -212,8 +226,11 @@ if st.button(
         st.stop()
 
     slug_ct = (nome_por_id.get(ct_fix) or "ct").replace(" ", "_")[:40]
-    ext = "zip" if completa else "pdf"
-    mime = "application/zip" if completa else "application/pdf"
+    if tipo == "lista":
+        ext, mime = ("zip", "application/zip") if lista_zip else ("xlsx", XLSX_MIME)
+    else:
+        ext = "zip" if completa else "pdf"
+        mime = "application/zip" if completa else "application/pdf"
     nome_arq = (
         f"{'documentacao_completa' if completa else tipo}_{slug_ct}_{data_ref.strftime('%Y%m%d')}.{ext}"
     )
@@ -224,6 +241,8 @@ if st.button(
         "msg": (
             f"ZIP gerado com os documentos de **{len(turmas_sel)}** turma(s)."
             if completa
+            else f"Listas de presença geradas para **{len(turmas_sel)}** turma(s)."
+            if tipo == "lista"
             else f"PDF gerado com documentos de **{len(turmas_sel)}** turma(s)."
         ),
         "avisos": avisos,
@@ -239,7 +258,7 @@ if st.button(
             for e in erros:
                 st.write(f"- {e}")
     st.download_button(
-        "Baixar ZIP" if completa else "Baixar PDF",
+        "Baixar ZIP" if mime == "application/zip" else "Baixar Excel" if mime == XLSX_MIME else "Baixar PDF",
         data=pdf,
         file_name=nome_arq,
         mime=mime,

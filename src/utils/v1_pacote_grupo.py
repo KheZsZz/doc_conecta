@@ -6,7 +6,6 @@ import zipfile
 from datetime import date, datetime
 from typing import Any
 
-import pandas as pd
 
 from src.utils.campos_documento import colunas_flags
 from src.config.database import supabase
@@ -28,6 +27,7 @@ from src.pages.private.turmas.modals.emitir_documentos.data import (
 )
 from src.utils.atestado import gerar_atestado_pdf_de_arquivo
 from src.utils.carteirinha import gerar_carteirinhas_pdf
+from src.utils.lista_presenca_excel import gerar_lista_presenca_xlsx
 from src.utils.certificado import gerar_certificados_pdf_zip
 from src.utils.certificado_empresa import gerar_certificado_empresa_pdf
 
@@ -310,15 +310,12 @@ def gerar_pacote_grupo(
 
             if incluir_lista:
                 try:
-                    df = pd.DataFrame(alunos_lista)
-                    xlsx_buf = io.BytesIO()
-                    with pd.ExcelWriter(xlsx_buf, engine="openpyxl") as writer:
-                        df.to_excel(
-                            writer, index=False, sheet_name="Lista de Presença"
-                        )
-                    zf.writestr(
-                        f"{pasta}/05_lista_presenca.xlsx", xlsx_buf.getvalue()
+                    xlsx_lista = gerar_lista_presenca_xlsx(
+                        alunos=alunos_lista,
+                        empresa=empresa,
+                        data_treinamento=data_t,
                     )
+                    zf.writestr(f"{pasta}/05_lista_presenca.xlsx", xlsx_lista)
                     gerados.append(f"{titulo}/lista")
                     docs_ok += 1
                 except Exception as e:
