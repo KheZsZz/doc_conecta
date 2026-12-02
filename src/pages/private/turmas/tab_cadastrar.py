@@ -116,6 +116,15 @@ def render_tab_cadastrar():
                 "Carga Horária (Apenas números)", min_value=1, value=8, step=1
             )
 
+        possui_art = st.checkbox(
+            "Possui ART",
+            value=False,
+            help=(
+                "Quando ativo, o responsável técnico da documentação desta turma "
+                "é forçado para Andreia Freitas (precisa estar em Responsáveis Técnicos)."
+            ),
+        )
+
         submit_turma = st.form_submit_button("Cadastrar", type="primary")
 
         if submit_turma:
@@ -155,6 +164,7 @@ def render_tab_cadastrar():
                         "instrutor_id": instrutores_dict[instrutor_selecionado],
                         "client_id": client_id_val,
                         "ct_id": cts_dict[ct_selecionado],
+                        "possui_art": bool(possui_art),
                     }
                     if resp_id:
                         nova_turma["responsavel_id"] = resp_id
@@ -162,8 +172,25 @@ def render_tab_cadastrar():
                     try:
                         supabase.table("turmas").insert(nova_turma).execute()
                     except Exception as e_ins:
-                        # coluna responsavel_id ainda não existe no banco
-                        if "responsavel_id" in nova_turma and "responsavel" in str(e_ins).lower():
+                        msg = str(e_ins).lower()
+                        if "possui_art" in msg:
+                            nova_turma.pop("possui_art", None)
+                            try:
+                                supabase.table("turmas").insert(nova_turma).execute()
+                                st.warning(
+                                    "Turma salva sem Possui ART. "
+                                    "Rode o SQL sql/2026-12-02_turmas_possui_art.sql."
+                                )
+                            except Exception as e2:
+                                if "responsavel_id" in nova_turma and "responsavel" in str(e2).lower():
+                                    nova_turma.pop("responsavel_id", None)
+                                    supabase.table("turmas").insert(nova_turma).execute()
+                                    st.warning(
+                                        "Turma salva sem RT/ART (rode os SQLs das colunas)."
+                                    )
+                                else:
+                                    raise
+                        elif "responsavel_id" in nova_turma and "responsavel" in msg:
                             nova_turma.pop("responsavel_id", None)
                             supabase.table("turmas").insert(nova_turma).execute()
                             st.warning(
