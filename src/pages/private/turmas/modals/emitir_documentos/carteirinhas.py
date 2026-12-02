@@ -9,10 +9,12 @@ from src.utils.carteirinha import (
 
 from .data import (
     fetch_ct,
+    fetch_empresa,
     fetch_instrutor,
     fetch_matriculas,
     marcar_documento_emitido,
 )
+from src.utils.campos_documento import colunas_flags
 from .alunos import alunos_para_certificado
 from .responsavel import ui_selecionar_responsavel
 
@@ -201,8 +203,9 @@ def gerar_carteirinhas(
                     st.caption(f"Exemplos: {nomes}")
                     return
 
-            # Assinatura atual: alunos, turma, curso, instrutor, responsavel, ct...
+            empresa_data = fetch_empresa(client_id)
             turma_ctx = dict(turma_data or {})
+            turma_ctx.update(colunas_flags(empresa_data))
             turma_ctx.setdefault("nivel", nivel)
             turma_ctx.setdefault("curso_nome", curso_nome)
             turma_ctx.setdefault("curso_sigla", curso_sigla)
