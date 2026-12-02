@@ -258,24 +258,12 @@ def aplicar_estilo_global() -> None:
     border-radius: 10px !important;
     animation: df-soft-pop 0.25s ease-out;
   }}
-  /* success */
-  div[data-testid="stAlert"]:has([data-testid="stMarkdownContainer"]) {{
-    /* fallback geral */
-  }}
-  .stSuccess, div[data-baseweb="notification"][kind="positive"],
-  div[data-testid="stAlert"][data-testid="stNotificationContentSuccess"],
-  div[data-testid="stNotificationContentSuccess"],
-  .stAlert[data-baseweb="notification"] {{
-    /* Streamlit varia o DOM; mira pelo tipo via role/cor */
-  }}
   div[data-testid="stAlert"] {{
     box-shadow: {metric_shadow};
   }}
-  /* Animação quando a mensagem de sucesso aparece */
   div[data-testid="stAlert"]:has(svg) {{
     animation: df-soft-pop 0.28s ease-out, df-success-pulse 0.9s ease-out 0.1s;
   }}
-  /* Erros: leve shake */
   div[role="alert"] {{
     animation: df-error-shake 0.35s ease-out;
   }}
@@ -320,6 +308,28 @@ def aplicar_estilo_global() -> None:
   }}
   div[data-testid="stForm"]:focus-within {{
     box-shadow: {shadow_hover};
+  }}
+
+  /* ---- Botões de exclusão (vermelho) ----
+     Keys devem começar com del_ / confirm_del / btn_del
+     (Streamlit gera class st-key-{{key}}) */
+  [class*="st-key-del_"] button,
+  [class*="st-key-confirm_del"] button,
+  [class*="st-key-btn_del"] button {{
+    background-color: {warn} !important;
+    border-color: {warn} !important;
+    color: #ffffff !important;
+  }}
+  [class*="st-key-del_"] button:hover,
+  [class*="st-key-confirm_del"] button:hover,
+  [class*="st-key-btn_del"] button:hover {{
+    filter: brightness(0.92);
+    box-shadow: 0 4px 12px rgba(192, 57, 43, 0.35) !important;
+  }}
+  [class*="st-key-del_"] button:disabled,
+  [class*="st-key-confirm_del"] button:disabled,
+  [class*="st-key-btn_del"] button:disabled {{
+    opacity: 0.45 !important;
   }}
 </style>
 """,
