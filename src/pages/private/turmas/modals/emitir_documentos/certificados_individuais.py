@@ -73,7 +73,7 @@ def gerar_certificados_individuais(
                 return
 
             turma_cert = {
-                **colunas_flags(turma_data),
+                **colunas_flags(empresa_data),
                 "modalidade": modalidade,
                 "nivel": nivel,
                 "carga_horaria": carga,
