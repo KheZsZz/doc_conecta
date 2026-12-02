@@ -5,11 +5,11 @@ from src.pages.private.empresas.helpers import carregar_grupos
 from src.pages.private.empresas.tab_cadastrar import render_tab_cadastrar
 from src.pages.private.empresas.tab_grupos import render_tab_grupos
 from src.pages.private.empresas.tab_listar import render_tab_listar
+from src.ui.styles import page_header
 
-st.title("Gestão de Empresas")
-st.markdown(
-    "Cadastre empresas (CNPJ) e **grupos empresariais** para unificar unidades "
-    "com CNPJs diferentes no mesmo cliente."
+page_header(
+    "Empresas",
+    "Cadastro de empresas (CNPJ), unidades e grupos empresariais.",
 )
 
 tab_listar, tab_cadastrar, tab_grupos = st.tabs(
