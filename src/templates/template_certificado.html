@@ -171,10 +171,13 @@
         <div class="texto-certificado">
           <p>Nome do aluno(a): <strong>{{ NOME_ALUNO }}</strong></p>
           {% if RG_CPF %}
-          <p>RG/CPF: <strong>{{ RG_CPF }}</strong></p>
+          <p>{{ LABEL_DOC or "RG/CPF" }}: <strong>{{ RG_CPF }}</strong></p>
           {% endif %}
           {% if DATA_NASCIMENTO %}
           <p>Data de Nascimento: <strong>{{ DATA_NASCIMENTO }}</strong></p>
+          {% endif %}
+          {% if EMAIL_ALUNO %}
+          <p>E-mail: <strong>{{ EMAIL_ALUNO }}</strong></p>
           {% endif %}
           {% if EMPRESA %}
           <p>Empresa: <strong>{{ EMPRESA }}</strong></p>

@@ -4,6 +4,7 @@ import re
 import streamlit as st
 
 from src.config.database import supabase
+from src.utils.campos_documento import FLAG_EMAIL, FLAG_NASC, FLAG_RG
 from src.pages.private.turmas.helpers import label_empresa
 from src.pages.private.turmas.modals.emitir_documentos.data import (
     fetch_responsaveis,
@@ -182,6 +183,21 @@ def modal_editar_turma(tid: str):
                 step=1,
             )
 
+        st.markdown("#### Dados do aluno nos documentos")
+        st.caption(
+            "Nome completo e CPF sempre aparecem em certificados, atestados e carteirinhas. "
+            "Marque o que mais deve ser impresso para esta turma."
+        )
+        cf1, cf2, cf3 = st.columns(3)
+        with cf1:
+            f_rg = st.checkbox("RG", value=bool(turma.get(FLAG_RG)), key=f"flag_rg_{tid}")
+        with cf2:
+            f_nasc = st.checkbox(
+                "Data de nascimento", value=bool(turma.get(FLAG_NASC)), key=f"flag_nasc_{tid}"
+            )
+        with cf3:
+            f_email = st.checkbox("E-mail", value=bool(turma.get(FLAG_EMAIL)), key=f"flag_email_{tid}")
+
         salvar = st.form_submit_button("Salvar Alterações", type="primary", use_container_width=True)
 
         if salvar:
@@ -208,10 +224,19 @@ def modal_editar_turma(tid: str):
                         "ct_id": cts_dict[ct_selecionado],
                         "responsavel_id": resps_dict.get(resp_selecionado),
                     }
+                    payload.update({FLAG_RG: f_rg, FLAG_NASC: f_nasc, FLAG_EMAIL: f_email})
                     try:
                         supabase.table("turmas").update(payload).eq("id", tid).execute()
                     except Exception as e_upd:
-                        if "responsavel" in str(e_upd).lower():
+                        if "doc_mostrar" in str(e_upd).lower():
+                            for k in (FLAG_RG, FLAG_NASC, FLAG_EMAIL):
+                                payload.pop(k, None)
+                            supabase.table("turmas").update(payload).eq("id", tid).execute()
+                            st.warning(
+                                "Turma atualizada, mas as opções de documento não foram gravadas "
+                                "(rode sql/2026-12-02_turmas_flags_documentos.sql no Supabase)."
+                            )
+                        elif "responsavel" in str(e_upd).lower():
                             payload.pop("responsavel_id", None)
                             supabase.table("turmas").update(payload).eq("id", tid).execute()
                             st.warning(

@@ -212,15 +212,29 @@
               </div>
 
               <table class="meta"><tr>
+                {% if card.rg %}
                 <td>
                   <div class="label">RG:</div>
                   <div class="valor">{{ card.rg }}</div>
                 </td>
+                {% endif %}
                 <td>
                   <div class="label">CPF:</div>
                   <div class="valor">{{ card.cpf }}</div>
                 </td>
+                {% if card.data_nasc %}
+                <td>
+                  <div class="label">Nascimento:</div>
+                  <div class="valor">{{ card.data_nasc }}</div>
+                </td>
+                {% endif %}
               </tr></table>
+              {% if card.email %}
+              <div class="campo">
+                <div class="label">E-mail:</div>
+                <div class="valor">{{ card.email }}</div>
+              </div>
+              {% endif %}
             </td>
           </tr>
         </table>

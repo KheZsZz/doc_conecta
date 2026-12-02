@@ -10,6 +10,7 @@ from typing import Any
 from jinja2 import Environment, FileSystemLoader
 from weasyprint import HTML, CSS
 
+from src.utils.campos_documento import aplicar_flags
 from src.utils.cursos_helpers import eh_curso_bombeiro
 from src.utils.pdf_assets import get_template, html_para_pdf, resolver_imagem, rotulo_registro_profissional
 
@@ -195,6 +196,9 @@ def gerar_carteirinhas_pdf(
         nome = (a.get("name") or a.get("nome") or "").strip().upper()
         if not nome:
             continue
+        a_doc = aplicar_flags(a, turma)
+        nasc_br = _fmt_data_br(a_doc.get("data_nasc") or a_doc.get("data_nascimento") or "")
+        email_doc = (a_doc.get("email") or "").strip()
 
         if bombeiro:
             re_val = _numero_cartao(
@@ -203,8 +207,10 @@ def gerar_carteirinhas_pdf(
             cards.append(
                 {
                     "nome": nome,
-                    "rg": (a.get("rg") or "").strip(),
+                    "rg": (a_doc.get("rg") or "").strip(),
                     "cpf": _fmt_cpf(a.get("cpf") or ""),
+                    "data_nasc": nasc_br,
+                    "email": email_doc,
                     "validade": val_br,
                     "numero_cartao": re_val,
                     "titulo_curso": "BOMBEIRO PROFISSIONAL CIVIL",
@@ -231,7 +237,10 @@ def gerar_carteirinhas_pdf(
             cards.append(
                 {
                     "nome": nome,
-                    "documento": _documento_aluno(a),
+                    "documento": _documento_aluno(a_doc),
+                    "label_documento": "RG/CPF" if (a_doc.get("rg") or "").strip() else "CPF",
+                    "data_nasc": nasc_br,
+                    "email": email_doc,
                     "data_conclusao": data_br,
                     "validade": val_br,
                     "curso_nome": curso_nome or "Treinamento",

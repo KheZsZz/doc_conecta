@@ -42,6 +42,7 @@ def _info_aluno(m: dict) -> dict:
             "cpf": m.get("cpf") or info.get("cpf") or "",
             "rg": m.get("rg") or info.get("rg") or "",
             "data_nasc": m.get("data_nasc") or info.get("data_nasc") or "",
+            "email": m.get("email") or info.get("email") or "",
             "re": m.get("re") or info.get("re") or "",
         }
     return info
@@ -77,6 +78,7 @@ def alunos_para_atestado(
                 "rg": _v(info.get("rg")),
                 "cpf": _v(info.get("cpf")),
                 "data_nasc": _v(info.get("data_nasc")),
+                "email": _v(info.get("email")),
                 "data_matricula": _v(m.get("data_treinamento")),
                 # template: aluno.horas
                 "horas": carga,
@@ -110,6 +112,7 @@ def alunos_para_certificado(
             "cpf": _v(info.get("cpf")),
             "rg": _v(info.get("rg")),
             "re": _v(info.get("re")),
+            "email": _v(info.get("email")),
             "horas": carga,
             "unidade": _unidade_da_matricula(m),
             "aluno_id": (info.get("id") or m.get("aluno_id") or ""),

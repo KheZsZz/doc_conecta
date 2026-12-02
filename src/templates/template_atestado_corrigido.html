@@ -227,6 +227,9 @@
               {% if mostrar_coluna_nasc %}
               <th><strong>DATA NASC.</strong></th>
               {% endif %}
+              {% if mostrar_coluna_email %}
+              <th><strong>E-MAIL</strong></th>
+              {% endif %}
               {% if mostrar_coluna_unidade %}
               <th><strong>UNIDADE</strong></th>
               {% endif %}
@@ -247,6 +250,9 @@
               <td>{{ aluno.cpf }}</td>
               {% if mostrar_coluna_nasc %}
               <td>{{ aluno.data_nasc }}</td>
+              {% endif %}
+              {% if mostrar_coluna_email %}
+              <td>{{ aluno.email }}</td>
               {% endif %}
               {% if mostrar_coluna_unidade %}
               <td>{{ aluno.unidade }}</td>
