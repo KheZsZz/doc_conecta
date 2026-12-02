@@ -133,7 +133,10 @@ def modal_editar_usuario(
 
 @st.dialog("Remover Usuário", width="small")
 def modal_remover_usuario(usuario_id, nome, email):
-    st.warning(f"Remover **{nome}** ({email})?")
+    st.warning(
+        f"Tem certeza que deseja excluir **{nome}** ({email})?\n\n"
+        "Esta ação não pode ser desfeita."
+    )
     confirmar = st.checkbox("Confirmo a exclusão", key=f"conf_del_{usuario_id}")
     c1, c2 = st.columns(2)
     with c1:
@@ -141,10 +144,10 @@ def modal_remover_usuario(usuario_id, nome, email):
             st.rerun()
     with c2:
         if st.button(
-            "Excluir",
+            "Excluir definitivamente",
             type="primary",
             disabled=not confirmar,
-            key=f"d_{usuario_id}",
+            key=f"confirm_del_user_{usuario_id}",
             use_container_width=True,
         ):
             try:
@@ -201,7 +204,7 @@ with tab_listar:
                                 u.get("ct_id"),
                             )
                     with c3:
-                        if st.button("Remover", key=f"r_{uid}", use_container_width=True):
+                        if st.button("Remover", key=f"del_user_{uid}", icon=":material/delete:", use_container_width=True):
                             modal_remover_usuario(uid, nome, email)
     except Exception as e:
         st.error(f"Erro ao listar usuários: {e}")
