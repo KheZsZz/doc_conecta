@@ -157,6 +157,39 @@ tab_listar, tab_cadastrar = st.tabs(
 
 cursos_dict_global = _carregar_cursos_dict()
 
+
+@st.dialog("Excluir responsável técnico", width="small")
+def modal_excluir_responsavel(rid: str, nome: str):
+    st.warning(
+        f"Tem certeza que deseja excluir **{nome}**?\n\n"
+        "Os vínculos com cursos também serão removidos. "
+        "Esta ação não pode ser desfeita."
+    )
+    c1, c2 = st.columns(2)
+    with c1:
+        if st.button("Cancelar", use_container_width=True, key=f"cancel_del_resp_{rid}"):
+            st.rerun()
+    with c2:
+        if st.button(
+            "Excluir definitivamente",
+            type="primary",
+            use_container_width=True,
+            key=f"confirm_del_resp_{rid}",
+        ):
+            try:
+                try:
+                    supabase.table("responsavel_cursos").delete().eq(
+                        "responsavel_id", rid
+                    ).execute()
+                except Exception:
+                    pass
+                supabase.table("responsaveis_tecnicos").delete().eq("id", rid).execute()
+                st.success("Removido!")
+                st.rerun()
+            except Exception as e:
+                st.error(f"Erro ao excluir: {e}")
+
+
 with tab_listar:
     try:
         res = (
@@ -248,19 +281,14 @@ with tab_listar:
                             st.rerun()
 
                         if st.button(
-                            "Excluir", key=f"del_{rid}", use_container_width=True
+                            "Excluir",
+                            key=f"del_resp_{rid}",
+                            icon=":material/delete:",
+                            use_container_width=True,
                         ):
-                            try:
-                                supabase.table("responsavel_cursos").delete().eq(
-                                    "responsavel_id", rid
-                                ).execute()
-                            except Exception:
-                                pass
-                            supabase.table("responsaveis_tecnicos").delete().eq(
-                                "id", rid
-                            ).execute()
-                            st.success("Removido!")
-                            st.rerun()
+                            modal_excluir_responsavel(
+                                rid, nome or "Responsável"
+                            )
         else:
             st.info("Nenhum responsável técnico cadastrado ainda.")
 
