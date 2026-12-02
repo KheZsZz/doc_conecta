@@ -35,6 +35,28 @@ def empresa_e_particular(empresa: dict | None) -> bool:
     return nome == "particular"
 
 
+def nome_empresa_documento(empresa: dict | None) -> str:
+    """Nome da empresa nos documentos impressos.
+
+    Padrão: só a razão social (`name`).
+    Se `doc_mostrar_unidade` estiver ligado e houver unidade (`sigla`):
+    "Razão Social (Unidade)".
+    Empresa Particular continua retornando string vazia (via quem chama
+    `empresa_e_particular`).
+    """
+    if not empresa:
+        return ""
+    nome = (empresa.get("name") or empresa.get("full_name") or "").strip()
+    if not nome:
+        return ""
+    if not bool(empresa.get("doc_mostrar_unidade")):
+        return nome
+    unidade = (empresa.get("sigla") or empresa.get("unidade") or "").strip()
+    if not unidade:
+        return nome
+    return f"{nome} ({unidade})"
+
+
 def get_template(caminho_pasta: str, nome: str):
     key = (os.path.abspath(caminho_pasta), nome)
     if key not in _TEMPLATE_CACHE:
