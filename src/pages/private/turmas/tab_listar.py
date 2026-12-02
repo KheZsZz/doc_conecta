@@ -54,8 +54,7 @@ _CSS_CARDS = """
   /* faixa de 8px colada na borda direita: verde = emitido, vermelho = não emitido */
   [class*="st-key-card_ok_"] { box-shadow: inset -8px 0 0 #1e7e34; }
   [class*="st-key-card_pend_"] { box-shadow: inset -8px 0 0 #c0392b; }
-  [class*="st-key-card_"] { padding-right:8px !important; }
-  [class*="st-key-card_"] .tc { padding-right:.6rem; }
+  [class*="st-key-card_"] { padding:0 !important; overflow:hidden; }
   .tc-curso, .tc-carga { opacity:.85; }
   .tc-inst, .tc-qtd { display:flex; align-items:center; gap:.35rem; opacity:.75; font-size:.86rem; }
   .tc-qtd { justify-content:flex-end; }
@@ -68,17 +67,19 @@ _CSS_CARDS = """
   .tc-det div span { display:block; font-size:.7rem; font-weight:600; text-transform:uppercase;
                      letter-spacing:.05em; opacity:.6; }
   .tc-det code { font-size:.78rem; word-break:break-all; }
-  [class*="st-key-toggle_"] button { width:2.4rem; height:2.4rem; min-height:2.4rem; padding:0;
-      border-radius:10px; border:1px solid rgba(26,95,158,.25) !important; background:rgba(26,95,158,.07) !important; }
-  [class*="st-key-toggle_"] button:hover { background:rgba(26,95,158,.16) !important; }
+  /* botão = barra lateral esquerda, na altura total do card */
+  [class*="st-key-card_"] [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [class*="st-key-toggle_"]) { gap:0 !important; align-items:stretch !important; flex-wrap:nowrap !important; }
+  [class*="st-key-card_"] [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [class*="st-key-toggle_"]) > [data-testid="stColumn"]:has([class*="st-key-toggle_"]) {
+      flex:0 0 2.6rem !important; min-width:2.6rem !important; width:2.6rem !important; align-self:stretch !important; }
+  [class*="st-key-card_"] [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [class*="st-key-toggle_"]) > [data-testid="stColumn"]:last-child {
+      flex:1 1 auto !important; min-width:0 !important; padding:.8rem calc(8px + 1rem) 1.1rem .9rem; }
+  [class*="st-key-card_"] [data-testid="stColumn"]:has([class*="st-key-toggle_"]) div, [class*="st-key-card_"] [data-testid="stColumn"]:has([class*="st-key-toggle_"]) button,
+  [class*="st-key-card_"] [data-testid="stColumn"]:has([class*="st-key-toggle_"]) span:not([data-testid="stIconMaterial"]) { height:100% !important; }
+  [class*="st-key-toggle_"] button { width:100% !important; min-height:100% !important;
+      padding:0; border-radius:0 !important; border:0 !important; border-right:1px solid rgba(26,95,158,.25) !important;
+      background:rgba(26,95,158,.08) !important; }
+  [class*="st-key-toggle_"] button:hover { background:rgba(26,95,158,.18) !important; }
   [class*="st-key-toggle_"] button span[data-testid="stIconMaterial"] { font-size:1.5rem; color:#1a5f9e; }
-  /* mantém botão + card lado a lado também no celular */
-  [class*="st-key-card_"] > div > [data-testid="stHorizontalBlock"]:first-child,
-  [class*="st-key-card_"] [data-testid="stHorizontalBlock"]:first-of-type { flex-wrap:nowrap !important; }
-  [class*="st-key-card_"] [data-testid="stHorizontalBlock"]:first-of-type > [data-testid="stColumn"]:first-child {
-      flex:0 0 2.6rem !important; min-width:2.6rem !important; width:2.6rem !important; }
-  [class*="st-key-card_"] [data-testid="stHorizontalBlock"]:first-of-type > [data-testid="stColumn"]:last-child {
-      flex:1 1 auto !important; min-width:0 !important; }
   @media (max-width: 640px) {
     .tc { grid-template-columns: 1fr; }
     .tc-ct, .tc-carga, .tc-qtd, .tc-cnpj { text-align:left; justify-content:flex-start; }
@@ -546,7 +547,7 @@ def render_tab_listar():
             aberto = tid in abertos
 
             with st.container(border=True, key=f"card_{'ok' if status_doc else 'pend'}_{tid}"):
-                c_btn, c_card = st.columns([0.06, 0.94], vertical_alignment="center")
+                c_btn, c_card = st.columns([0.06, 0.94], gap="small")
                 with c_btn:
                     st.button(
                         "",
@@ -567,68 +568,65 @@ def render_tab_listar():
                         ),
                         unsafe_allow_html=True,
                     )
-
-                if not aberto:
-                    continue
-
-                st.divider()
-                st.markdown(
-                    f"""
-<div class="tc-det">
-  <div><span>Título</span>{_esc(titulo)}</div>
-  <div><span>Modalidade</span>{_esc(t.get('modalidade'))}</div>
-  <div><span>Nível</span>{_esc(t.get('nivel'))}</div>
-  <div><span>Documentos</span>{'Emitidos' if status_doc else 'Pendentes'}</div>
-  <div><span>RG / Nascimento / E-mail nos documentos</span>{_esc(_flags_txt(t))}</div>
-</div>
-""",
-                    unsafe_allow_html=True,
-                )
-
-                c1, c2, c3, c4, c5 = st.columns(5)
-                with c1:
-                    if st.button(
-                        "Documentos",
-                        key=f"docs_{tid}",
-                        icon=":material/description:",
-                        type="primary",
-                        use_container_width=True,
-                    ):
-                        modal_emitir_documentacao(tid, titulo, empresa_id, ct_id)
-                with c2:
-                    if st.button(
-                        "Editar",
-                        key=f"edit_{tid}",
-                        icon=":material/edit:",
-                        use_container_width=True,
-                    ):
-                        modal_editar_turma(tid)
-                with c3:
-                    if st.button(
-                        "Aluno",
-                        key=f"add_{tid}",
-                        icon=":material/person_add:",
-                        use_container_width=True,
-                    ):
-                        modal_adicionar_aluno(
-                            tid, titulo, empresa_id, data_trein, t.get("carga_horaria")
+                    if aberto:
+                        st.divider()
+                        st.markdown(
+                            f"""
+        <div class="tc-det">
+          <div><span>Título</span>{_esc(titulo)}</div>
+          <div><span>Modalidade</span>{_esc(t.get('modalidade'))}</div>
+          <div><span>Nível</span>{_esc(t.get('nivel'))}</div>
+          <div><span>Documentos</span>{'Emitidos' if status_doc else 'Pendentes'}</div>
+          <div><span>RG / Nascimento / E-mail nos documentos</span>{_esc(_flags_txt(t))}</div>
+        </div>
+        """,
+                            unsafe_allow_html=True,
                         )
-                with c4:
-                    if st.button(
-                        "Matrículas",
-                        key=f"mat_{tid}",
-                        icon=":material/group:",
-                        use_container_width=True,
-                    ):
-                        modal_editar_matriculas(tid, titulo)
-                with c5:
-                    if st.button(
-                        "Excluir",
-                        key=f"del_{tid}",
-                        icon=":material/delete:",
-                        use_container_width=True,
-                    ):
-                        modal_excluir_turma(tid, titulo, qtd)
+
+                        c1, c2, c3, c4, c5 = st.columns(5)
+                        with c1:
+                            if st.button(
+                                "Documentos",
+                                key=f"docs_{tid}",
+                                icon=":material/description:",
+                                type="primary",
+                                use_container_width=True,
+                            ):
+                                modal_emitir_documentacao(tid, titulo, empresa_id, ct_id)
+                        with c2:
+                            if st.button(
+                                "Editar",
+                                key=f"edit_{tid}",
+                                icon=":material/edit:",
+                                use_container_width=True,
+                            ):
+                                modal_editar_turma(tid)
+                        with c3:
+                            if st.button(
+                                "Aluno",
+                                key=f"add_{tid}",
+                                icon=":material/person_add:",
+                                use_container_width=True,
+                            ):
+                                modal_adicionar_aluno(
+                                    tid, titulo, empresa_id, data_trein, t.get("carga_horaria")
+                                )
+                        with c4:
+                            if st.button(
+                                "Matrículas",
+                                key=f"mat_{tid}",
+                                icon=":material/group:",
+                                use_container_width=True,
+                            ):
+                                modal_editar_matriculas(tid, titulo)
+                        with c5:
+                            if st.button(
+                                "Excluir",
+                                key=f"del_{tid}",
+                                icon=":material/delete:",
+                                use_container_width=True,
+                            ):
+                                modal_excluir_turma(tid, titulo, qtd)
 
         _render_paginacao(pagina, total_paginas, "base")
 
