@@ -32,13 +32,6 @@ def gerar_certificados_individuais(
         f"Nível / modalidade / carga da **turma**: **{nivel}** | **{modalidade}** | **{carga}**"
     )
 
-    mostrar_endereco_ct = st.checkbox(
-        "Exibir endereço do CT abaixo da modalidade",
-        value=False,
-        key=f"mostrar_end_ct_aluno_{tid}",
-        help="Quando marcado, o endereço do Centro de Treinamento aparece abaixo da modalidade no certificado.",
-    )
-
     formato = st.radio(
         "Formato do download",
         options=["PDF único (todos juntos)", "ZIP (um PDF por aluno)"],
@@ -84,7 +77,9 @@ def gerar_certificados_individuais(
                 "modalidade": modalidade,
                 "nivel": nivel,
                 "carga_horaria": carga,
-                "mostrar_endereco_ct": mostrar_endereco_ct,
+                "mostrar_endereco_ct": bool(
+                    (empresa_data or {}).get("doc_mostrar_endereco_ct")
+                ),
                 "resp_tecnico": dados_resp.get("nome", ""),
                 "cpf_resp_tecnico": dados_resp.get("cpf", ""),
                 "re_resp_tecnico": dados_resp.get("re", ""),
