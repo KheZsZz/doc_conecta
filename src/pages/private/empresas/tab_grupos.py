@@ -6,6 +6,35 @@ import streamlit as st
 from src.config.database import supabase
 
 
+@st.dialog("Excluir grupo empresarial", width="small")
+def modal_excluir_grupo(gid: str, nome: str, n_empresas: int):
+    st.warning(
+        f"Tem certeza que deseja excluir o grupo **{nome}**?\n\n"
+        f"{n_empresas} empresa(s) serão desvinculadas deste grupo "
+        "(as empresas não são apagadas). Esta ação não pode ser desfeita."
+    )
+    c1, c2 = st.columns(2)
+    with c1:
+        if st.button("Cancelar", use_container_width=True, key=f"cancel_del_grp_{gid}"):
+            st.rerun()
+    with c2:
+        if st.button(
+            "Excluir definitivamente",
+            type="primary",
+            use_container_width=True,
+            key=f"confirm_del_grp_{gid}",
+        ):
+            try:
+                supabase.table("clients").update({"grupo_id": None}).eq(
+                    "grupo_id", gid
+                ).execute()
+                supabase.table("grupos_empresariais").delete().eq("id", gid).execute()
+                st.success("Grupo removido.")
+                st.rerun()
+            except Exception as e:
+                st.error(f"Erro ao excluir: {e}")
+
+
 def render_tab_grupos(grupos: list[dict]) -> None:
     st.subheader("Grupos empresariais")
     st.caption(
@@ -94,20 +123,11 @@ CREATE INDEX IF NOT EXISTS idx_clients_grupo_id ON public.clients(grupo_id);
                     if st.button(
                         "Excluir",
                         key=f"del_grp_{gid}",
+                        icon=":material/delete:",
                         help="Excluir grupo",
                         use_container_width=True,
                     ):
-                        try:
-                            supabase.table("clients").update(
-                                {"grupo_id": None}
-                            ).eq("grupo_id", gid).execute()
-                            supabase.table("grupos_empresariais").delete().eq(
-                                "id", gid
-                            ).execute()
-                            st.success("Grupo removido.")
-                            st.rerun()
-                        except Exception as e:
-                            st.error(f"Erro ao excluir: {e}")
+                        modal_excluir_grupo(str(gid), nome, n_emp)
 
                 if st.session_state.get(f"rename_grp_{gid}"):
                     with st.form(f"form_rename_{gid}"):
