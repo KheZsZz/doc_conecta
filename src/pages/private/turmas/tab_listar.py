@@ -70,7 +70,7 @@ _CSS_CARDS = """
   /* botão = barra lateral esquerda, na altura total do card */
   [class*="st-key-card_"] [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [class*="st-key-toggle_"]) { gap:0 !important; align-items:stretch !important; flex-wrap:nowrap !important; }
   [class*="st-key-card_"] [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [class*="st-key-toggle_"]) > [data-testid="stColumn"]:has([class*="st-key-toggle_"]) {
-      flex:0 0 5.2rem !important; min-width:5.2rem !important; width:5.2rem !important; align-self:stretch !important; }
+      flex:0 0 3rem !important; min-width:3rem !important; width:3rem !important; align-self:stretch !important; }
   [class*="st-key-card_"] [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [class*="st-key-toggle_"]) > [data-testid="stColumn"]:last-child {
       flex:1 1 auto !important; min-width:0 !important; padding:.8rem calc(8px + 1rem) 1.1rem .9rem; }
   [class*="st-key-card_"] [data-testid="stColumn"]:has([class*="st-key-toggle_"]) div, [class*="st-key-card_"] [data-testid="stColumn"]:has([class*="st-key-toggle_"]) button,
@@ -79,10 +79,10 @@ _CSS_CARDS = """
       padding:0; border-radius:0 !important; border:0 !important; border-right:1px solid rgba(26,95,158,.25) !important;
       background:rgba(26,95,158,.08) !important; }
   [class*="st-key-toggle_"] button:hover { background:rgba(26,95,158,.18) !important; }
-  [class*="st-key-toggle_"] button span[data-testid="stIconMaterial"] { font-size:2.2rem; color:#1a5f9e; }
+  [class*="st-key-toggle_"] button span[data-testid="stIconMaterial"] { font-size:1.8rem; color:#1a5f9e; }
   @media (max-width: 640px) {
     [class*="st-key-card_"] [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [class*="st-key-toggle_"]) > [data-testid="stColumn"]:has([class*="st-key-toggle_"]) {
-        flex:0 0 3.4rem !important; min-width:3.4rem !important; width:3.4rem !important; }
+        flex:0 0 3rem !important; min-width:3rem !important; width:3rem !important; }
     .tc { grid-template-columns: 1fr; }
     .tc-ct, .tc-carga, .tc-qtd, .tc-cnpj { text-align:left; justify-content:flex-start; }
   }
