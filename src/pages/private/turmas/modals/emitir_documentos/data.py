@@ -164,7 +164,6 @@ def salvar_cursos_do_responsavel(responsavel_id: str, curso_ids: list[str]) -> N
     if not responsavel_id:
         return
     ids = [str(c) for c in (curso_ids or []) if c]
-    # remove vínculos atuais
     try:
         supabase.table("responsavel_cursos").delete().eq(
             "responsavel_id", responsavel_id
@@ -210,12 +209,44 @@ def dados_resp_de_registro(r: dict | None) -> dict:
     }
 
 
+def buscar_responsavel_por_nome(nome: str) -> dict | None:
+    """Busca RT ativo pelo nome (match normalizado, contém)."""
+    alvo = _norm_nome(nome)
+    if not alvo:
+        return None
+    ativos = [r for r in fetch_responsaveis() if r.get("is_active", True)]
+    for r in ativos:
+        if _norm_nome(r.get("nome") or "") == alvo:
+            return r
+    for r in ativos:
+        if alvo in _norm_nome(r.get("nome") or ""):
+            return r
+    return None
+
+
+def resolver_responsavel_art() -> dict | None:
+    """RT forçado quando a empresa possui ART (Andreia Freitas)."""
+    r = buscar_responsavel_por_nome("Andreia Freitas")
+    if r:
+        return dados_resp_de_registro(r)
+    return None
+
+
 def resolver_responsavel(
     *,
     curso_id: str | None = None,
     responsavel_id: str | None = None,
+    empresa: dict | None = None,
 ) -> dict:
-    """Resolve o RT na ordem: id explícito → vínculo do curso → is_default → primeiro ativo."""
+    """Resolve o RT na ordem:
+    empresa.possui_art → Andreia Freitas;
+    id explícito → vínculo do curso → is_default → primeiro ativo.
+    """
+    if empresa and bool(empresa.get("possui_art")):
+        art = resolver_responsavel_art()
+        if art:
+            return art
+
     todos = fetch_responsaveis()
     ativos = [r for r in todos if r.get("is_active", True)]
 
