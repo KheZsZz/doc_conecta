@@ -144,7 +144,7 @@ def _prefetch_maps(turmas: list[dict]) -> tuple[dict, dict, dict, dict]:
                 supabase.table("matriculas")
                 .select(
                     "id, turma_id, aluno_id, data_treinamento, carga_horaria, "
-                    "alunos(id, name, cpf, rg, data_nasc, re), "
+                    "alunos(id, name, cpf, rg, data_nasc, re, email), "
                     "clients(id, name, sigla)"
                 )
                 .in_("turma_id", lote)

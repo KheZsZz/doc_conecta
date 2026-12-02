@@ -7,6 +7,7 @@ from datetime import datetime
 from jinja2 import Environment, FileSystemLoader
 from weasyprint import HTML, CSS
 
+from src.utils.campos_documento import aplicar_flags
 from src.utils.pdf_assets import get_template, html_para_pdf, resolver_imagem, rotulo_registro_profissional
 
 # Logo Conecta (rodapé do atestado) — sem fundo
@@ -95,8 +96,10 @@ def gerar_atestado_pdf_de_arquivo(
 
     template = get_template(caminho_pasta_templates, "template_atestado_corrigido.html")
 
+    alunos_lista = [aplicar_flags(a, turma) for a in alunos_lista]
     mostrar_coluna_rg = any(_tem_valor(a.get("rg")) for a in alunos_lista)
     mostrar_coluna_nasc = any(_tem_valor(a.get("data_nasc")) for a in alunos_lista)
+    mostrar_coluna_email = any(_tem_valor(a.get("email")) for a in alunos_lista)
 
     datas_unicas = {
         formatar_data_br(a.get("data_matricula") or a.get("data_treinamento"))
@@ -130,6 +133,7 @@ def gerar_atestado_pdf_de_arquivo(
                 "name": nome,
                 "cpf": a.get("cpf") or "",
                 "rg": a.get("rg") or "",
+                "email": a.get("email") or "",
                 "data_nasc": formatar_data_br(
                     a.get("data_nasc") or a.get("data_nascimento")
                 ),
@@ -218,6 +222,7 @@ def gerar_atestado_pdf_de_arquivo(
         RE_INSTRUTOR=re_instrutor,
         mostrar_coluna_rg=mostrar_coluna_rg,
         mostrar_coluna_nasc=mostrar_coluna_nasc,
+        mostrar_coluna_email=mostrar_coluna_email,
         mostrar_coluna_data=mostrar_coluna_data,
         mostrar_coluna_unidade=mostrar_coluna_unidade,
         paginas=paginas_alunos,

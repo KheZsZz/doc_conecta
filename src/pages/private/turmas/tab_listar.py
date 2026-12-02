@@ -4,6 +4,10 @@ from datetime import datetime
 
 import streamlit as st
 
+import streamlit.components.v1 as components
+
+from src.utils.campos_documento import flags_documento
+
 from src.config.database import supabase
 from src.auth.permissions import ct_id_atual, is_consulta
 from src.pages.private.turmas.helpers import so_digitos
@@ -44,13 +48,20 @@ _CSS_CARDS = """
   .tc-data { font-weight:700; font-size:.95rem; display:flex; align-items:center; gap:.5rem; }
   .tc-ct, .tc-carga, .tc-qtd { text-align:right; white-space:nowrap; }
   .tc-ct { font-size:.78rem; font-weight:600; text-transform:uppercase; letter-spacing:.04em; opacity:.7; }
-  .tc-empresa { grid-column:1 / -1; font-weight:600; font-size:1.02rem; }
+  .tc-empresa { font-weight:600; font-size:1.02rem; }
+  .tc-cnpj { display:flex; align-items:center; gap:.35rem; justify-content:flex-end; white-space:nowrap;
+             opacity:.75; font-size:.86rem; font-variant-numeric:tabular-nums; }
+  /* faixa de 8px colada na borda direita: verde = emitido, vermelho = não emitido */
+  [class*="st-key-card_ok_"] { box-shadow: inset -8px 0 0 #1e7e34; }
+  [class*="st-key-card_pend_"] { box-shadow: inset -8px 0 0 #c0392b; }
+  [class*="st-key-card_"] { padding-right:8px !important; }
+  [class*="st-key-card_"] .tc { padding-right:.6rem; }
   .tc-curso, .tc-carga { opacity:.85; }
   .tc-inst, .tc-qtd { display:flex; align-items:center; gap:.35rem; opacity:.75; font-size:.86rem; }
   .tc-qtd { justify-content:flex-end; }
   .tc-status { font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em;
                padding:.1rem .5rem; border-radius:999px; }
-  .tc-status.pend { background:rgba(230,126,34,.15); color:#c0611a; }
+  .tc-status.pend { background:rgba(192,57,43,.14); color:#c0392b; }
   .tc-status.ok { background:rgba(30,126,52,.13); color:#1e7e34; }
   .tc-det { display:grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
             gap:.55rem 1.2rem; margin:.4rem 0 .9rem; font-size:.88rem; }
@@ -70,7 +81,7 @@ _CSS_CARDS = """
       flex:1 1 auto !important; min-width:0 !important; }
   @media (max-width: 640px) {
     .tc { grid-template-columns: 1fr; }
-    .tc-ct, .tc-carga, .tc-qtd { text-align:left; justify-content:flex-start; }
+    .tc-ct, .tc-carga, .tc-qtd, .tc-cnpj { text-align:left; justify-content:flex-start; }
   }
 </style>
 """
@@ -88,6 +99,12 @@ def _toggle_card(tid: str) -> None:
         abertos.add(tid)
 
 
+def _flags_txt(t: dict) -> str:
+    f = flags_documento(t)
+    ativos = [n for k, n in (("rg", "RG"), ("nasc", "Nascimento"), ("email", "E-mail")) if f[k]]
+    return ", ".join(ativos) if ativos else "Somente nome e CPF"
+
+
 def _qtd_matriculas(t: dict) -> int:
     m = t.get("matriculas")
     if isinstance(m, list) and m and isinstance(m[0], dict):
@@ -95,18 +112,68 @@ def _qtd_matriculas(t: dict) -> int:
     return 0
 
 
-def _html_card(data_br, status_doc, ct_nome, empresa, curso, carga, instrutor, qtd) -> str:
+def _fmt_cnpj(v) -> str:
+    d = "".join(ch for ch in str(v or "") if ch.isdigit())
+    if len(d) == 14:
+        return f"{d[:2]}.{d[2:5]}.{d[5:8]}/{d[8:12]}-{d[12:]}"
+    return str(v or "").strip()
+
+
+_SVG_PREDIO = (
+    '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">'
+    '<path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v4h5a1 1 0 0 1 1 1v11h-6v-4h-4v4H4Zm3-14v2h2V7H7Zm0 4v2h2v-2H7Zm0 4v2h2v-2H7Zm8-2v2h2v-2h-2Zm0 4v2h2v-2h-2Z"/></svg>'
+)
+_SVG_COPIAR = (
+    '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">'
+    '<path d="M16 1H5a2 2 0 0 0-2 2v13h2V3h11V1Zm3 4H9a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Zm0 16H9V7h10v14Z"/></svg>'
+)
+def _componente_id(tid: str) -> None:
+    """ID da turma com ícone de copiar (iframe: o markdown do Streamlit remove JS)."""
+    tid_js = html.escape(str(tid), quote=True)
+    components.html(
+        f"""
+<style>
+  html,body {{ margin:0; background:transparent; }}
+  #r {{ display:flex; align-items:center; gap:6px; font:11px ui-monospace,Menlo,monospace; opacity:.62; height:22px; }}
+  button {{ all:unset; cursor:pointer; display:inline-flex; padding:3px; border-radius:5px; }}
+  button:hover {{ background:rgba(128,128,128,.25); }}
+  button.ok {{ color:#1e7e34; opacity:1; }}
+</style>
+<div id="r"><span>{tid_js}</span>
+<button id="b" title="Copiar ID">{_SVG_COPIAR}</button></div>
+<script>
+  try {{ document.body.style.color = getComputedStyle(parent.document.body).color; }} catch(e) {{}}
+  const b = document.getElementById('b'), t = "{tid_js}";
+  function ok() {{ b.classList.add('ok'); b.title='Copiado!'; setTimeout(()=>{{b.classList.remove('ok'); b.title='Copiar ID';}},1200); }}
+  b.onclick = () => {{
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(ok, fb); else fb();
+  }};
+  function fb() {{ const a=document.createElement('textarea'); a.value=t; document.body.appendChild(a); a.select();
+    try {{ document.execCommand('copy'); ok(); }} catch(e) {{}} document.body.removeChild(a); }}
+</script>
+""",
+        height=24,
+    )
+
+
+def _html_card(data_br, status_doc, ct_nome, empresa, curso, carga, instrutor, qtd,
+               tid="", cnpj="") -> str:
     status = (
         '<span class="tc-status ok">Emitido</span>'
         if status_doc
         else '<span class="tc-status pend">Pendente</span>'
     )
     pessoas = f"{qtd} pessoa" + ("" if qtd == 1 else "s")
+    cnpj_fmt = _fmt_cnpj(cnpj)
+    cnpj_html = (
+        f'<div class="tc-cnpj">{_SVG_PREDIO}{_esc(cnpj_fmt)}</div>' if cnpj_fmt else "<div></div>"
+    )
     return f"""
 <div class="tc">
   <div class="tc-data">{_esc(data_br)} {status}</div>
   <div class="tc-ct">{_esc(ct_nome)}</div>
   <div class="tc-empresa">{_esc(empresa)}</div>
+  {cnpj_html}
   <div class="tc-curso">{_esc(curso)}</div>
   <div class="tc-carga">{_esc(carga)}</div>
   <div class="tc-inst">{_SVG_PESSOA}{_esc(instrutor)}</div>
@@ -478,7 +545,7 @@ def render_tab_listar():
             qtd = _qtd_matriculas(t)
             aberto = tid in abertos
 
-            with st.container(border=True, key=f"card_{tid}"):
+            with st.container(border=True, key=f"card_{'ok' if status_doc else 'pend'}_{tid}"):
                 c_btn, c_card = st.columns([0.06, 0.94], vertical_alignment="center")
                 with c_btn:
                     st.button(
@@ -491,10 +558,12 @@ def render_tab_listar():
                         args=(tid,),
                     )
                 with c_card:
+                    _componente_id(tid)
                     st.markdown(
                         _html_card(
                             data_br, status_doc, ct_nome, empresa_nome,
                             curso_nome, carga, instrutor_nome, qtd,
+                            tid=tid, cnpj=_cnpj,
                         ),
                         unsafe_allow_html=True,
                     )
@@ -507,11 +576,10 @@ def render_tab_listar():
                     f"""
 <div class="tc-det">
   <div><span>Título</span>{_esc(titulo)}</div>
-  <div><span>CNPJ</span>{_esc(_cnpj)}</div>
   <div><span>Modalidade</span>{_esc(t.get('modalidade'))}</div>
   <div><span>Nível</span>{_esc(t.get('nivel'))}</div>
   <div><span>Documentos</span>{'Emitidos' if status_doc else 'Pendentes'}</div>
-  <div><span>ID</span><code>{_esc(tid)}</code></div>
+  <div><span>RG / Nascimento / E-mail nos documentos</span>{_esc(_flags_txt(t))}</div>
 </div>
 """,
                     unsafe_allow_html=True,

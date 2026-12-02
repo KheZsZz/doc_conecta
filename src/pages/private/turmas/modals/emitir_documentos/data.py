@@ -66,7 +66,7 @@ def fetch_matriculas(tid: str) -> list[dict]:
             .select(
                 "id, data_treinamento, carga_horaria, client_id, "
                 "clients(id, name, cnpj, sigla), "
-                "alunos(id, name, rg, cpf, data_nasc, re)"
+                "alunos(id, name, rg, cpf, data_nasc, re, email)"
             )
             .eq("turma_id", tid)
             .execute()
@@ -78,7 +78,7 @@ def fetch_matriculas(tid: str) -> list[dict]:
                 supabase.table("matriculas")
                 .select(
                     "data_treinamento, carga_horaria, client_id, "
-                    "alunos(id, name, rg, cpf, data_nasc)"
+                    "alunos(id, name, rg, cpf, data_nasc, email)"
                 )
                 .eq("turma_id", tid)
                 .execute()

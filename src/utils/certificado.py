@@ -7,6 +7,7 @@ import os
 import re
 import zipfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from src.utils.campos_documento import aplicar_flags
 from datetime import datetime
 from functools import lru_cache
 from urllib.request import Request, urlopen
@@ -220,6 +221,7 @@ def gerar_certificado_html(
         turma, instrutor, empresa, ct, normativa, caminho_fundo
     )
 
+    aluno = aplicar_flags(aluno, turma)
     cpf = re.sub(r"\D", "", str(aluno.get("cpf") or ""))
     rg = (aluno.get("rg") or "").strip()
     partes_doc = []
@@ -249,6 +251,8 @@ def gerar_certificado_html(
         NOME_ALUNO=aluno.get("name") or "",
         RG_CPF=rg_cpf_str,
         DATA_NASCIMENTO=data_nasc_fmt,
+        LABEL_DOC="RG/CPF" if rg else "CPF",
+        EMAIL_ALUNO=(aluno.get("email") or "").strip(),
         EMPRESA=assets["empresa_nome"],
         ENDERECO_EMPRESA=assets["endereco_empresa"],
         NIVEL=assets["nivel"],

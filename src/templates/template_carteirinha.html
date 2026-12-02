@@ -232,7 +232,7 @@
         <div class="field-box">{{ card.nome }}</div>
         <table class="row-2"><tr>
           <td>
-            <div class="field-label">RG/CPF</div>
+            <div class="field-label">{{ card.label_documento or "RG/CPF" }}</div>
             <div class="field-box">{{ card.documento }}</div>
           </td>
           <td>
@@ -240,8 +240,25 @@
             <div class="field-box">{{ card.data_conclusao }}</div>
           </td>
         </tr></table>
+        {% if card.data_nasc %}
+        <table class="row-2"><tr>
+          <td>
+            <div class="field-label">Validade</div>
+            <div class="field-box">{{ card.validade }}</div>
+          </td>
+          <td>
+            <div class="field-label">Nascimento</div>
+            <div class="field-box">{{ card.data_nasc }}</div>
+          </td>
+        </tr></table>
+        {% else %}
         <div class="field-label">Validade</div>
         <div class="field-box">{{ card.validade }}</div>
+        {% endif %}
+        {% if card.email %}
+        <div class="field-label">E-mail</div>
+        <div class="field-box">{{ card.email }}</div>
+        {% endif %}
       </div>
 
       <div class="assinaturas-row">
