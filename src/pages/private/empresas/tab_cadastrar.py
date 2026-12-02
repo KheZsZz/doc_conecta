@@ -38,7 +38,7 @@ def render_tab_cadastrar(grupos: list[dict]) -> None:
         st.markdown("**Documentação**")
         st.caption(
             "Essas opções valem para todos os documentos emitidos desta empresa. "
-            "Padrão: desligado."
+            "Padrão: desligado. **Possui ART** fica no cadastro da turma."
         )
         cf1, cf2 = st.columns(2)
         with cf1:
@@ -53,11 +53,6 @@ def render_tab_cadastrar(grupos: list[dict]) -> None:
             flag_mostrar_end_ct = st.checkbox(
                 "Exibir endereço do CT abaixo da modalidade",
                 value=False,
-            )
-            flag_possui_art = st.checkbox(
-                "Possui ART",
-                value=False,
-                help="Força o RT da documentação para Andreia Freitas.",
             )
         with cf2:
             flag_mostrar_rg = st.checkbox(
@@ -97,23 +92,18 @@ def render_tab_cadastrar(grupos: list[dict]) -> None:
                         "doc_mostrar_rg": bool(flag_mostrar_rg),
                         "doc_mostrar_data_nasc": bool(flag_mostrar_nasc),
                         "doc_mostrar_email": bool(flag_mostrar_email),
-                        "possui_art": bool(flag_possui_art),
                     }
                     try:
                         supabase.table("clients").insert(novo_payload).execute()
                     except Exception as e_ins:
                         msg = str(e_ins).lower()
-                        if any(
-                            k in msg
-                            for k in ("doc_mostrar", "possui_art")
-                        ):
+                        if "doc_mostrar" in msg:
                             for k in (
                                 "doc_mostrar_unidade",
                                 "doc_mostrar_endereco_ct",
                                 "doc_mostrar_rg",
                                 "doc_mostrar_data_nasc",
                                 "doc_mostrar_email",
-                                "possui_art",
                             ):
                                 novo_payload.pop(k, None)
                             supabase.table("clients").insert(
