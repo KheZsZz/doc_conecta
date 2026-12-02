@@ -3,7 +3,7 @@ import base64
 from jinja2 import Environment, FileSystemLoader
 from weasyprint import HTML, CSS
 
-from src.utils.pdf_assets import get_template, html_para_pdf, resolver_imagem, rotulo_registro_profissional
+from src.utils.pdf_assets import get_template, html_para_pdf, nome_empresa_documento, resolver_imagem, rotulo_registro_profissional
 
 _FUNDO_DEFAULT = "https://vesgrrejcehseygchigh.supabase.co/storage/v1/object/public/logos/certificado_conecta_fundo.png"
 
@@ -84,7 +84,7 @@ def gerar_certificado_empresa_pdf(
 
     html_renderizado = template.render( # type: ignore
         IMAGEM_FUNDO=imagem_fundo,
-        EMPRESA=empresa.get("name", ""),
+        EMPRESA=nome_empresa_documento(empresa),
         ENDERECO_EMPRESA=empresa.get("full_address", ""),
         CNPJ_EMPRESA=cnpj_empresa_fmt,
         NIVEL=nivel,
