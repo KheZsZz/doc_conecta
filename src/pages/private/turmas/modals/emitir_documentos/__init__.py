@@ -65,6 +65,7 @@ def modal_emitir_documentacao(tid, titulo_turma, client_id, ct_id=None):
             curso_id=turma_data.get("curso_id"),
             responsavel_id_turma=turma_data.get("responsavel_id"),
             empresa=empresa_para_rt,
+            turma=turma_data,
         )
         st.markdown("---")
 
