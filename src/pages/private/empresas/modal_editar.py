@@ -72,7 +72,7 @@ def modal_editar_empresa(
         st.markdown("**Documentação**")
         st.caption(
             "Essas opções valem para todos os documentos emitidos desta empresa. "
-            "Padrão: desligado."
+            "Padrão: desligado. **Possui ART** fica no cadastro da turma."
         )
         cf1, cf2 = st.columns(2)
         with cf1:
@@ -90,14 +90,6 @@ def modal_editar_empresa(
                 help=(
                     "Quando ativo, o endereço do Centro de Treinamento "
                     "aparece abaixo da modalidade nos certificados."
-                ),
-            )
-            nova_flag_art = st.checkbox(
-                "Possui ART",
-                value=bool(flags_doc.get("possui_art")),
-                help=(
-                    "Quando ativo, o responsável técnico da documentação "
-                    "é forçado para Andreia Freitas."
                 ),
             )
         with cf2:
@@ -141,7 +133,6 @@ def modal_editar_empresa(
                         "doc_mostrar_rg": bool(nova_flag_rg),
                         "doc_mostrar_data_nasc": bool(nova_flag_nasc),
                         "doc_mostrar_email": bool(nova_flag_email),
-                        "possui_art": bool(nova_flag_art),
                     }
                     try:
                         supabase.table("clients").update(payload).eq(
@@ -149,20 +140,13 @@ def modal_editar_empresa(
                         ).execute()
                     except Exception as e_upd:
                         msg = str(e_upd).lower()
-                        if any(
-                            k in msg
-                            for k in (
-                                "doc_mostrar",
-                                "possui_art",
-                            )
-                        ):
+                        if "doc_mostrar" in msg:
                             for k in (
                                 "doc_mostrar_unidade",
                                 "doc_mostrar_endereco_ct",
                                 "doc_mostrar_rg",
                                 "doc_mostrar_data_nasc",
                                 "doc_mostrar_email",
-                                "possui_art",
                             ):
                                 payload.pop(k, None)
                             supabase.table("clients").update(payload).eq(
