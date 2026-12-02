@@ -9,6 +9,7 @@ from typing import Any
 
 from pypdf import PdfReader, PdfWriter
 
+from src.utils.campos_documento import colunas_flags
 from src.config.database import supabase
 from src.pages.private.turmas.helpers import formatar_data_extenso
 from src.pages.private.turmas.modals.emitir_documentos.alunos import (
@@ -91,6 +92,7 @@ def _montar_turma_cert(turma: dict, curso: dict, dados_resp: dict) -> dict:
         "curso_sigla": (curso.get("sigla") or "").strip().upper(),
         "dizeres_certificado_empresa": curso.get("dizeres_certificado_empresa", ""),
         "dizeres_certificado_aluno": curso.get("dizeres_certificado_aluno", ""),
+        **colunas_flags(turma),
     }
 
 

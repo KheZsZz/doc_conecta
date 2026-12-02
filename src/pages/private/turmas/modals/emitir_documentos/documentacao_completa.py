@@ -6,6 +6,7 @@ import zipfile
 
 import streamlit as st
 
+from src.utils.campos_documento import colunas_flags
 from src.utils.atestado import gerar_atestado_pdf_de_arquivo
 from src.utils.pdf_assets import empresa_e_particular
 from src.utils.certificado_empresa import gerar_certificado_empresa_pdf
@@ -188,6 +189,7 @@ def gerar_documentacao_completa(
             alunos_lista = alunos_para_lista_presenca(matriculas)
 
             turma_cert = {
+                **colunas_flags(turma_data),
                 "modalidade": modalidade,
                 "nivel": nivel,
                 "carga_horaria": carga,

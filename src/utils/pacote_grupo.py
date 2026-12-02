@@ -7,6 +7,7 @@ from typing import Any
 
 import pandas as pd
 
+from src.utils.campos_documento import colunas_flags
 from src.config.database import supabase
 from src.pages.private.turmas.helpers import (
     extrair_cidade_do_endereco,
@@ -329,6 +330,7 @@ def gerar_docs_turma(
     alunos_lista = alunos_para_lista_presenca(matriculas)
 
     turma_cert = {
+        **colunas_flags(turma),
         "modalidade": modalidade,
         "nivel": nivel,
         "carga_horaria": carga,

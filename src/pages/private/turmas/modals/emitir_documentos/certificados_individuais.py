@@ -1,5 +1,6 @@
 import streamlit as st
 
+from src.utils.campos_documento import colunas_flags
 from src.utils.certificado import gerar_certificados_pdf, gerar_certificados_pdf_zip
 from src.pages.private.turmas.helpers import formatar_data_extenso
 
@@ -79,6 +80,7 @@ def gerar_certificados_individuais(
                 return
 
             turma_cert = {
+                **colunas_flags(turma_data),
                 "modalidade": modalidade,
                 "nivel": nivel,
                 "carga_horaria": carga,

@@ -8,6 +8,7 @@ from typing import Any
 
 import pandas as pd
 
+from src.utils.campos_documento import colunas_flags
 from src.config.database import supabase
 from src.pages.private.turmas.helpers import formatar_data_extenso
 from src.pages.private.turmas.modals.emitir_documentos.alunos import (
@@ -216,6 +217,7 @@ def gerar_pacote_grupo(
             alunos_lista = alunos_para_lista_presenca(matriculas)
 
             turma_cert = {
+                **colunas_flags(turma),
                 "modalidade": modalidade,
                 "nivel": nivel,
                 "carga_horaria": carga,

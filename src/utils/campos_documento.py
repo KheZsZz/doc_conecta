@@ -17,6 +17,12 @@ FLAGS_DOC = {
 }
 
 
+def colunas_flags(turma: dict | None) -> dict[str, bool]:
+    """Colunas de flag da turma, para copiar em dicionários montados à mão (turma_cert)."""
+    turma = turma or {}
+    return {k: bool(turma.get(k)) for k in FLAGS_DOC}
+
+
 def flags_documento(turma: dict | None) -> dict[str, bool]:
     turma = turma or {}
     return {
