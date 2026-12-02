@@ -184,7 +184,15 @@ def modal_editar_turma(tid: str):
 
         st.caption(
             "Opções de documentação do aluno (RG, data de nascimento, e-mail, "
-            "endereço do CT, unidade e ART) ficam no **cadastro da empresa**."
+            "endereço do CT e unidade) ficam no **cadastro da empresa**."
+        )
+        possui_art = st.checkbox(
+            "Possui ART",
+            value=bool(turma.get("possui_art")),
+            help=(
+                "Quando ativo, o responsável técnico da documentação desta turma "
+                "é forçado para Andreia Freitas (precisa estar em Responsáveis Técnicos)."
+            ),
         )
 
         salvar = st.form_submit_button("Salvar Alterações", type="primary", use_container_width=True)
@@ -212,11 +220,30 @@ def modal_editar_turma(tid: str):
                         "client_id": empresas_dict.get(empresa_selecionada),
                         "ct_id": cts_dict[ct_selecionado],
                         "responsavel_id": resps_dict.get(resp_selecionado),
+                        "possui_art": bool(possui_art),
                     }
                     try:
                         supabase.table("turmas").update(payload).eq("id", tid).execute()
                     except Exception as e_upd:
-                        if "responsavel" in str(e_upd).lower():
+                        msg = str(e_upd).lower()
+                        if "possui_art" in msg:
+                            payload.pop("possui_art", None)
+                            try:
+                                supabase.table("turmas").update(payload).eq("id", tid).execute()
+                                st.warning(
+                                    "Turma atualizada sem Possui ART. "
+                                    "Rode o SQL sql/2026-12-02_turmas_possui_art.sql."
+                                )
+                            except Exception as e2:
+                                if "responsavel" in str(e2).lower():
+                                    payload.pop("responsavel_id", None)
+                                    supabase.table("turmas").update(payload).eq("id", tid).execute()
+                                    st.warning(
+                                        "Turma atualizada sem RT/ART (rode os SQLs das colunas)."
+                                    )
+                                else:
+                                    raise
+                        elif "responsavel" in msg:
                             payload.pop("responsavel_id", None)
                             supabase.table("turmas").update(payload).eq("id", tid).execute()
                             st.warning(
