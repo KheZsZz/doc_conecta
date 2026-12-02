@@ -1,8 +1,13 @@
-"""Campos opcionais do aluno nos documentos impressos, controlados por turma.
+"""Campos opcionais do aluno nos documentos impressos, controlados pela empresa.
 
 Nome completo e CPF saem sempre. RG, data de nascimento e e-mail só saem
-quando a flag correspondente da turma estiver ligada (padrão: desligada).
-Colunas em `turmas`: doc_mostrar_rg, doc_mostrar_data_nasc, doc_mostrar_email.
+quando a flag correspondente da empresa (clients) estiver ligada (padrão: desligada).
+
+Colunas em `clients`:
+  doc_mostrar_rg, doc_mostrar_data_nasc, doc_mostrar_email
+
+Compat: se o dicionário passado ainda tiver as flags (ex.: turma_cert montado
+a partir da empresa), continua funcionando.
 """
 from __future__ import annotations
 
@@ -17,24 +22,27 @@ FLAGS_DOC = {
 }
 
 
-def colunas_flags(turma: dict | None) -> dict[str, bool]:
-    """Colunas de flag da turma, para copiar em dicionários montados à mão (turma_cert)."""
-    turma = turma or {}
-    return {k: bool(turma.get(k)) for k in FLAGS_DOC}
+def colunas_flags(fonte: dict | None) -> dict[str, bool]:
+    """Extrai as flags de documentação de empresa (ou dict com as mesmas chaves).
+
+    Usado ao montar turma_cert para a geração de PDF.
+    """
+    fonte = fonte or {}
+    return {k: bool(fonte.get(k)) for k in FLAGS_DOC}
 
 
-def flags_documento(turma: dict | None) -> dict[str, bool]:
-    turma = turma or {}
+def flags_documento(fonte: dict | None) -> dict[str, bool]:
+    fonte = fonte or {}
     return {
-        "rg": bool(turma.get(FLAG_RG)),
-        "nasc": bool(turma.get(FLAG_NASC)),
-        "email": bool(turma.get(FLAG_EMAIL)),
+        "rg": bool(fonte.get(FLAG_RG)),
+        "nasc": bool(fonte.get(FLAG_NASC)),
+        "email": bool(fonte.get(FLAG_EMAIL)),
     }
 
 
-def aplicar_flags(aluno: dict, turma: dict | None) -> dict:
-    """Cópia do aluno sem os campos opcionais desligados na turma."""
-    f = flags_documento(turma)
+def aplicar_flags(aluno: dict, fonte: dict | None) -> dict:
+    """Cópia do aluno sem os campos opcionais desligados na fonte (empresa/turma_cert)."""
+    f = flags_documento(fonte)
     a = dict(aluno or {})
     if not f["rg"]:
         a["rg"] = ""
