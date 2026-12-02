@@ -58,11 +58,13 @@ def modal_emitir_documentacao(tid, titulo_turma, client_id, ct_id=None):
         "Certificados Individuais (Alunos)",
     )
     if precisa_resp:
+        empresa_para_rt = fetch_empresa(client_id)
         dados_resp = ui_selecionar_responsavel(
             tid,
             tipo,
             curso_id=turma_data.get("curso_id"),
             responsavel_id_turma=turma_data.get("responsavel_id"),
+            empresa=empresa_para_rt,
         )
         st.markdown("---")
 

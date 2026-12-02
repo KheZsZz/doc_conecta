@@ -13,13 +13,30 @@ def ui_selecionar_responsavel(
     tipo_documento: str,
     curso_id: str | None = None,
     responsavel_id_turma: str | None = None,
+    empresa: dict | None = None,
 ) -> dict:
-    """Select de RT com pré-seleção: turma → vínculo do curso → is_default."""
+    """Select de RT com pré-seleção: ART da empresa → turma → curso → is_default."""
+    from .data import resolver_responsavel_art
+
+    if empresa and bool(empresa.get("possui_art")):
+        art = resolver_responsavel_art()
+        if art:
+            st.info(
+                f"**Possui ART** (configurado na empresa): responsável técnico fixo "
+                f"**{art.get('nome') or 'Andreia Freitas'}**."
+            )
+            return art
+        st.warning(
+            "Empresa marcada com **Possui ART**, mas o cadastro "
+            "**Andreia Freitas** não foi encontrado em Responsáveis Técnicos. "
+            "Cadastre-a ou desmarque a flag na empresa."
+        )
+
     responsaveis = [r for r in fetch_responsaveis() if r.get("is_active", True)]
 
     if not responsaveis:
         st.warning("Nenhum responsável técnico ativo encontrado. Usando padrão.")
-        return resolver_responsavel()
+        return resolver_responsavel(curso_id=curso_id, empresa=empresa)
 
     # Preferidos do curso no topo da lista
     preferidos_ids: set[str] = set()

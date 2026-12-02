@@ -11,6 +11,7 @@ from .data import (
     resolver_cidade,
     marcar_documento_emitido,
 )
+from src.utils.campos_documento import colunas_flags
 from .alunos import alunos_para_atestado
 
 
@@ -68,9 +69,10 @@ def gerar_atestado(
                 st.warning("Nenhum aluno matriculado nesta turma.")
                 return
 
+            turma_atest = {**(turma_data or {}), **colunas_flags(empresa_data)}
             pdf_bytes = gerar_atestado_pdf_de_arquivo(
                 alunos=alunos,
-                turma=turma_data,
+                turma=turma_atest,
                 empresa=empresa_data,
                 curso=curso_data or None,
                 instrutor=instrutor_data,
