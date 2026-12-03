@@ -1,11 +1,69 @@
 """Aba Listar empresas."""
 from __future__ import annotations
 
+import html
+
 import streamlit as st
 
 from src.config.database import supabase
 from src.pages.private.empresas.helpers import mapa_grupos
 from src.pages.private.empresas.modal_editar import modal_editar_empresa
+
+
+_ICO = {
+    "empresa": "M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10zm-2-8h-2v2h2v-2zm0 4h-2v2h2v-2z",
+    "cnpj": "M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z",
+    "endereco": "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z",
+}
+
+_CSS_EMPRESA = """
+<style>
+  .ec { display:flex; flex-direction:column; gap:.42rem; padding:.2rem 0; }
+  .ec-l { display:flex; align-items:flex-start; gap:.6rem; line-height:1.35; min-width:0; }
+  .ec-l svg { flex:0 0 auto; margin-top:.12rem; opacity:.65; }
+  .ec-nome { font-weight:700; font-size:1.05rem; }
+  .ec-un { font-weight:500; opacity:.65; font-size:.9rem; margin-left:.35rem; }
+  .ec-cnpj { font-variant-numeric:tabular-nums; opacity:.9; }
+  .ec-end { opacity:.75; font-size:.9rem; }
+  .ec-vazio { opacity:.4; font-style:italic; }
+</style>
+"""
+
+
+def _fmt_cnpj(v) -> str:
+    d = "".join(ch for ch in str(v or "") if ch.isdigit())
+    if len(d) == 14:
+        return f"{d[:2]}.{d[2:5]}.{d[5:8]}/{d[8:12]}-{d[12:]}"
+    return str(v or "").strip()
+
+
+def _linha(tipo: str, conteudo_html: str) -> str:
+    svg = (
+        f'<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">'
+        f'<path d="{_ICO[tipo]}"/></svg>'
+    )
+    return f'<div class="ec-l">{svg}<div>{conteudo_html}</div></div>'
+
+
+def _html_empresa(nome, unidade, cnpj, endereco) -> str:
+    esc = lambda v: html.escape(str(v or "").strip())  # noqa: E731
+    un = f'<span class="ec-un">· {esc(unidade)}</span>' if (unidade or "").strip() else ""
+    cnpj_f = _fmt_cnpj(cnpj)
+    return _CSS_EMPRESA + (
+        '<div class="ec">'
+        + _linha("empresa", f'<span class="ec-nome">{esc(nome) or "Sem nome"}</span>{un}')
+        + _linha(
+            "cnpj",
+            f'<span class="ec-cnpj">{esc(cnpj_f)}</span>' if cnpj_f
+            else '<span class="ec-vazio">CNPJ não informado</span>',
+        )
+        + _linha(
+            "endereco",
+            f'<span class="ec-end">{esc(endereco)}</span>' if (endereco or "").strip()
+            else '<span class="ec-vazio">Endereço não informado</span>',
+        )
+        + "</div>"
+    )
 
 
 def _contar_turmas(client_id: str) -> int:
@@ -143,55 +201,18 @@ def render_tab_listar(grupos: list[dict]) -> None:
                     grupo_id = emp.get("grupo_id")
                     gnome = nomes_grupos.get(grupo_id) if grupo_id else None
 
-                    unidade_display = f" · {unidade}" if unidade else ""
-
-                    with st.container(border=True):
-                        col_info, col_acoes = st.columns([5, 1])
+                    with st.container(border=True, key=f"emp_card_{eid}"):
+                        col_info, col_acoes = st.columns(
+                            [5, 1], vertical_alignment="center"
+                        )
 
                         with col_info:
-                            st.markdown(f"**{nome}**{unidade_display}")
-
-                            detalhes = []
-                            if gnome:
-                                detalhes.append(f"**Grupo:** {gnome}")
-                            if cnpj:
-                                detalhes.append(f"**CNPJ:** {cnpj}")
-                            if unidade:
-                                detalhes.append(f"**Unidade:** {unidade}")
-                            if responsavel:
-                                detalhes.append(f"**Resp.:** {responsavel}")
-                            if phone:
-                                detalhes.append(f"**Tel:** {phone}")
-                            if email:
-                                detalhes.append(f"**E-mail:** {email}")
-
-                            flags_on = []
-                            if emp.get("doc_mostrar_unidade"):
-                                flags_on.append("unidade")
-                            if emp.get("doc_mostrar_endereco_ct"):
-                                flags_on.append("end. CT")
-                            if emp.get("doc_mostrar_rg"):
-                                flags_on.append("RG")
-                            if emp.get("doc_mostrar_data_nasc"):
-                                flags_on.append("nasc.")
-                            if emp.get("doc_mostrar_email"):
-                                flags_on.append("e-mail")
-                            if flags_on:
-                                detalhes.append(
-                                    f"**Doc:** {', '.join(flags_on)}"
-                                )
-
-                            if detalhes:
-                                st.caption(" | ".join(detalhes))
-
-                            if endereco:
-                                st.caption(f"📍 {endereco}")
-
-                        with col_acoes:
                             st.markdown(
-                                "<div style='height: 10px;'></div>",
+                                _html_empresa(nome, unidade, cnpj, endereco),
                                 unsafe_allow_html=True,
                             )
+
+                        with col_acoes:
                             if st.button(
                                 "Editar",
                                 key=f"edit_emp_{eid}",
