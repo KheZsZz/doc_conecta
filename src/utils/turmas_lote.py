@@ -327,6 +327,11 @@ def resolver_ou_criar_empresa(
     key = _chave_empresa(cnpj, unidade)
 
     if key in cache:
+        if cache[key].get("ativo") is False:
+            return None, (
+                f"empresa {cache[key].get('name') or cnpj} está desativada; "
+                "reative-a para incluir novas turmas"
+            ), False
         return cache[key], None, False
 
     nome = linha["nome_empresa"].strip()

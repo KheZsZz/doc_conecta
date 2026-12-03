@@ -44,7 +44,7 @@ def modal_editar_turma(tid: str):
     try:
         cursos_res = supabase.table("cursos").select("id, name").execute()
         instrutores_res = supabase.table("instrutores").select("id, name").execute()
-        empresas_res = supabase.table("clients").select("id, name, cnpj, sigla").execute()
+        empresas_res = supabase.table("clients").select("id, name, cnpj, sigla, ativo").execute()
         cts_res = supabase.table("cts").select("id, name").execute()
 
         cursos_dict = {c["name"]: c["id"] for c in (cursos_res.data or [])}
@@ -52,7 +52,11 @@ def modal_editar_turma(tid: str):
 
         empresas_dict: dict[str, str | None] = {"Nenhuma Empresa": None}
         ordenadas = sorted(
-            empresas_res.data or [],
+            [
+                e
+                for e in (empresas_res.data or [])
+                if e.get("ativo") is not False or e.get("id") == turma.get("client_id")
+            ],
             key=lambda e: (
                 (e.get("name") or "").strip().lower(),
                 (e.get("sigla") or "").strip().lower(),

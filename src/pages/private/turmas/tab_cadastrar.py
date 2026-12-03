@@ -14,7 +14,7 @@ def render_tab_cadastrar():
     try:
         cursos_res = supabase.table("cursos").select("id, name").execute()
         instrutores_res = supabase.table("instrutores").select("id, name").execute()
-        empresas_res = supabase.table("clients").select("id, name, cnpj, sigla").execute()
+        empresas_res = supabase.table("clients").select("id, name, cnpj, sigla, ativo").execute()
         cts_res = supabase.table("cts").select("id, name").execute()
 
         cursos_dict = {c["name"]: c["id"] for c in cursos_res.data} if cursos_res.data else {}
@@ -25,7 +25,7 @@ def render_tab_cadastrar():
         empresas_dict = {}
         if empresas_res.data:
             ordenadas = sorted(
-                empresas_res.data,
+                [e for e in empresas_res.data if e.get("ativo") is not False],
                 key=lambda e: (
                     (e.get("name") or "").strip().lower(),
                     (e.get("sigla") or "").strip().lower(),
