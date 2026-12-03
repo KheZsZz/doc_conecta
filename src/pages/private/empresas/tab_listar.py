@@ -26,6 +26,12 @@ _CSS_EMPRESA = """
   .ec-cnpj { font-variant-numeric:tabular-nums; opacity:.9; }
   .ec-end { opacity:.75; font-size:.9rem; }
   .ec-vazio { opacity:.4; font-style:italic; }
+  /* faixa de 8px na borda direita: verde = ativa, vermelha = desativada */
+  [class*="st-key-emp_card_"] { overflow:hidden; padding-right:8px !important; }
+  [class*="st-key-emp_card_on_"] { box-shadow: inset -8px 0 0 #1e7e34; }
+  [class*="st-key-emp_card_off_"] { box-shadow: inset -8px 0 0 #c0392b; }
+  [class*="st-key-emp_card_off_"] .ec-nome, [class*="st-key-emp_card_off_"] .ec-cnpj,
+  [class*="st-key-emp_card_off_"] .ec-end { opacity:.6; }
 </style>
 """
 
@@ -64,6 +70,18 @@ def _html_empresa(nome, unidade, cnpj, endereco) -> str:
         )
         + "</div>"
     )
+
+
+def _definir_ativo(eid: str, ativo: bool) -> tuple[bool, str]:
+    try:
+        supabase.table("clients").update({"ativo": ativo}).eq("id", eid).execute()
+        return True, ""
+    except Exception as e:
+        if "ativo" in str(e).lower():
+            return False, (
+                "A coluna `ativo` ainda não existe. Rode sql/2026-12-03_clients_ativo.sql no Supabase."
+            )
+        return False, f"Erro ao atualizar a empresa: {e}"
 
 
 def _contar_turmas(client_id: str) -> int:
@@ -201,7 +219,10 @@ def render_tab_listar(grupos: list[dict]) -> None:
                     grupo_id = emp.get("grupo_id")
                     gnome = nomes_grupos.get(grupo_id) if grupo_id else None
 
-                    with st.container(border=True, key=f"emp_card_{eid}"):
+                    ativa = emp.get("ativo") is not False  # sem a coluna / nulo = ativa
+                    with st.container(
+                        border=True, key=f"emp_card_{'on' if ativa else 'off'}_{eid}"
+                    ):
                         col_info, col_acoes = st.columns(
                             [5, 1], vertical_alignment="center"
                         )
@@ -248,6 +269,24 @@ def render_tab_listar(grupos: list[dict]) -> None:
                                         ),
                                     },
                                 )
+                            if st.button(
+                                "Desativar" if ativa else "Reativar",
+                                key=f"ativo_emp_{eid}",
+                                icon=(
+                                    ":material/toggle_on:" if ativa else ":material/toggle_off:"
+                                ),
+                                help=(
+                                    "Marcar a empresa como desativada"
+                                    if ativa
+                                    else "Marcar a empresa como ativa"
+                                ),
+                                use_container_width=True,
+                            ):
+                                ok, msg = _definir_ativo(str(eid), not ativa)
+                                if ok:
+                                    st.rerun()
+                                else:
+                                    st.error(msg)
                             if st.button(
                                 "Excluir",
                                 key=f"del_emp_{eid}",
