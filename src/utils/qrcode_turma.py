@@ -20,6 +20,10 @@ def link_cadastro_turma(turma_id: str) -> str:
     return f"{url_base_publica()}/alunos?turma={turma_id}"
 
 
+def link_cadastro_ct(ct_id: str) -> str:
+    return f"{url_base_publica()}/alunos?ct={ct_id}"
+
+
 def qrcode_png(link: str, box_size: int = 12) -> bytes:
     import qrcode
 

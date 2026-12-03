@@ -5,6 +5,7 @@ from io import BytesIO
 import streamlit as st
 
 from src.config.database import supabase
+from src.utils.qrcode_turma import link_cadastro_ct, qrcode_png
 
 st.title("Centros de Treinamento (CTs)")
 
@@ -129,6 +130,28 @@ USING (bucket_id = '{bucket_name}');
         if "413" in msg or "too large" in msg.lower():
             st.info("Arquivo muito grande. Use PNG/JPG com poucos MB.")
         return None
+
+
+@st.dialog("QR Code de cadastro do CT")
+def modal_qrcode_ct(ct_id, nome):
+    link = link_cadastro_ct(str(ct_id))
+    png = qrcode_png(link)
+    st.markdown(f"**{nome}**")
+    st.image(png, width=280)
+    st.caption(
+        "Ao ler, o aluno vê apenas as turmas deste CT com a data de hoje e documentos "
+        "ainda não emitidos, escolhe a sua e preenche o cadastro."
+    )
+    st.code(link, language=None)
+    st.download_button(
+        "Baixar QR Code (PNG)",
+        data=png,
+        file_name=f"qrcode_ct_{str(nome)[:40].replace(' ', '_')}.png",
+        mime="image/png",
+        type="primary",
+        width="stretch",
+    )
+    st.link_button("Abrir formulário", link, width="stretch")
 
 
 @st.dialog("✏️ Editar Centro de Treinamento", width="large")
@@ -329,6 +352,13 @@ with tab_listar:
                                 fundo_cert_atual=ct.get("fundo_certificado_url", ""),
                                 fundo_cart_atual=ct.get("fundo_carteirinha_url", ""),
                             )
+                        if st.button(
+                            "QR Code",
+                            key=f"qr_ct_{ct.get('id')}",
+                            icon=":material/qr_code_2:",
+                            use_container_width=True,
+                        ):
+                            modal_qrcode_ct(ct.get("id"), ct.get("name", ""))
         else:
             st.info("Nenhum Centro de Treinamento cadastrado ainda.")
 
