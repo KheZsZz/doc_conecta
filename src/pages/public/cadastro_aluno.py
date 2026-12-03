@@ -2,6 +2,7 @@
 
 URLs:
   /alunos?turma=<uuid>   -> turma fixa (link do QR Code da turma)
+  /alunos?ct=<uuid>      -> aluno escolhe entre as turmas pendentes de hoje daquele CT
   /alunos                -> aluno escolhe entre as turmas pendentes de hoje
 """
 from __future__ import annotations
@@ -115,14 +116,15 @@ def carregar_turma(turma_id: str) -> dict | None:
 
 
 @st.cache_data(ttl=60, show_spinner=False)
-def carregar_turmas_hoje(hoje: str) -> list[dict]:
-    res = (
+def carregar_turmas_hoje(hoje: str, ct_id: str | None = None) -> list[dict]:
+    q = (
         supabase.table("turmas")
         .select("id, titulo, data_treinamento, carga_horaria, client_id, curso_id, documento_emitido")
         .eq("data_treinamento", hoje)
-        .order("titulo")
-        .execute()
     )
+    if ct_id:
+        q = q.eq("ct_id", ct_id)
+    res = q.order("titulo").execute()
     turmas = [t for t in (res.data or []) if not t.get("documento_emitido")]
     cursos = carregar_cursos([t.get("curso_id") for t in turmas])
     for t in turmas:
@@ -200,6 +202,7 @@ if sucesso:
 # Seleção da turma
 # ---------------------------------------------------------------------------
 turma_param = str(st.query_params.get("turma") or "").strip()
+ct_param = str(st.query_params.get("ct") or "").strip()
 turma: dict | None = None
 
 try:
@@ -215,8 +218,11 @@ try:
             st.warning("Os documentos desta turma já foram emitidos e o cadastro foi encerrado.")
             st.stop()
     else:
+        if ct_param and not UUID_RE.match(ct_param):
+            st.error("Link inválido. Peça ao instrutor um novo QR Code.")
+            st.stop()
         hoje = datetime.now(TZ).date().isoformat()
-        turmas = carregar_turmas_hoje(hoje)
+        turmas = carregar_turmas_hoje(hoje, ct_param or None)
         if not turmas:
             st.info("Nenhuma turma aberta para cadastro hoje. Confirme o QR Code com o instrutor.")
             st.stop()
