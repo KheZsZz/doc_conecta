@@ -45,7 +45,7 @@ def modal_editar_turma(tid: str):
         cursos_res = supabase.table("cursos").select("id, name").execute()
         instrutores_res = supabase.table("instrutores").select("id, name").execute()
         empresas_res = supabase.table("clients").select("id, name, cnpj, sigla, ativo").execute()
-        cts_res = supabase.table("cts").select("id, name").execute()
+        cts_res = supabase.table("cts").select("id, name, ativo").execute()
 
         cursos_dict = {c["name"]: c["id"] for c in (cursos_res.data or [])}
         instrutores_dict = {i["name"]: i["id"] for i in (instrutores_res.data or [])}
@@ -68,7 +68,11 @@ def modal_editar_turma(tid: str):
                 label = f"{label} [{str(e.get('id', ''))[:8]}]"
             empresas_dict[label] = e["id"]
 
-        cts_dict = {c["name"]: c["id"] for c in (cts_res.data or [])}
+        cts_dict = {
+            c["name"]: c["id"]
+            for c in (cts_res.data or [])
+            if c.get("ativo") is not False or c.get("id") == turma.get("ct_id")
+        }
 
         resps = [r for r in fetch_responsaveis() if r.get("is_active", True)]
         resps_dict: dict[str, str | None] = {"(Automático pelo curso)": None}

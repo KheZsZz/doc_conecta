@@ -221,6 +221,11 @@ try:
         if ct_param and not UUID_RE.match(ct_param):
             st.error("Link inválido. Peça ao instrutor um novo QR Code.")
             st.stop()
+        if ct_param:
+            ct_row = supabase.table("cts").select("ativo").eq("id", ct_param).limit(1).execute()
+            if ct_row.data and ct_row.data[0].get("ativo") is False:
+                st.info("Este Centro de Treinamento está desativado. Fale com o instrutor.")
+                st.stop()
         hoje = datetime.now(TZ).date().isoformat()
         turmas = carregar_turmas_hoje(hoje, ct_param or None)
         if not turmas:

@@ -12,7 +12,7 @@ def render_tab_cadastrar():
     st.subheader("Formulário de Abertura de Turma")
 
     try:
-        cursos_res = supabase.table("cursos").select("id, name").execute()
+        cursos_res = supabase.table("cursos").select("id, name, ativo").execute()
         instrutores_res = supabase.table("instrutores").select("id, name").execute()
         empresas_res = supabase.table("clients").select("id, name, cnpj, sigla, ativo").execute()
         cts_res = supabase.table("cts").select("id, name").execute()
@@ -37,7 +37,11 @@ def render_tab_cadastrar():
                     label = f"{label} [{str(e.get('id', ''))[:8]}]"
                 empresas_dict[label] = e["id"]
 
-        cts_dict = {c["name"]: c["id"] for c in cts_res.data} if cts_res.data else {}
+        cts_dict = (
+            {c["name"]: c["id"] for c in cts_res.data if c.get("ativo") is not False}
+            if cts_res.data
+            else {}
+        )
 
         resps = [r for r in fetch_responsaveis() if r.get("is_active", True)]
         resps_dict = {label_responsavel(r): r.get("id") for r in resps}

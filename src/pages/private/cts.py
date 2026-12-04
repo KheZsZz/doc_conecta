@@ -461,6 +461,8 @@ with tab_listar:
                             "QR Code",
                             key=f"qr_ct_{cid}",
                             icon=":material/qr_code_2:",
+                            help=None if ativo else "CT desativado: reative para gerar o QR Code",
+                            disabled=not ativo,
                             use_container_width=True,
                         ):
                             modal_qrcode_ct(cid, ct.get("name", ""))

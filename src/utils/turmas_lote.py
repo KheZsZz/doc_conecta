@@ -445,15 +445,24 @@ def resolver_ct(
     cache: dict[str, dict],
     fallback: dict | None,
 ) -> tuple[dict | None, str | None]:
+    def _inativo(ct: dict) -> str:
+        return f"CT {ct.get('name') or nome} está desativado; reative-o para incluir novas turmas"
+
     if nome:
         key = _norm_key(nome)
         if key in cache:
+            if cache[key].get("ativo") is False:
+                return None, _inativo(cache[key])
             return cache[key], None
         for k, v in cache.items():
             if key in k or k in key:
+                if v.get("ativo") is False:
+                    return None, _inativo(v)
                 return v, None
         return None, f"CT não encontrado: {nome}"
     if fallback:
+        if fallback.get("ativo") is False:
+            return None, _inativo(fallback)
         return fallback, None
     return None, "CT não informado e nenhum padrão disponível"
 
@@ -532,18 +541,19 @@ def importar_turmas_lote(
         fb_inst = next(iter(cache_inst.values()))
 
     fb_ct = None
+    cts_ativos = [v for v in cache_ct.values() if v.get("ativo") is not False]
     if ct_padrao_id:
         for v in cache_ct.values():
             if v.get("id") == ct_padrao_id:
                 fb_ct = v
                 break
-    if not fb_ct and cache_ct:
-        for v in cache_ct.values():
+    if not fb_ct and cts_ativos:
+        for v in cts_ativos:
             if "conecta" in (v.get("name") or "").lower():
                 fb_ct = v
                 break
         if not fb_ct:
-            fb_ct = next(iter(cache_ct.values()))
+            fb_ct = cts_ativos[0]
 
     criadas = 0
     empresas_novas = 0
