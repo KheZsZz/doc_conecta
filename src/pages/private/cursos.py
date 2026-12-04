@@ -2,6 +2,15 @@ import streamlit as st
 from src.config.database import supabase
 from src.ui import cards
 from src.ui.styles import page_header
+from src.utils.conteudo_programatico import (
+    MODALIDADES,
+    NIVEIS,
+    desativar_conteudo,
+    inserir_conteudo,
+    listar_por_curso,
+    rotulo_variante,
+    upload_pdf,
+)
 
 
 page_header("Cursos", "Cadastro e gestão dos treinamentos oferecidos.")
@@ -20,6 +29,100 @@ def _html_curso(nome, sigla, normativa, prazo, exige_atestado, dizeres_aluno, di
         + cards.chip("doc", "Dizeres da empresa" if dizeres_empresa else "Dizeres da empresa pendentes", "ok" if dizeres_empresa else "no")
         + "</div></div>"
     )
+
+
+@st.dialog("Conteúdo programático (verso PDF)", width="large")
+def modal_conteudo_programatico(curso_id: str, curso_nome: str):
+    """Cadastro de PDFs de verso por carga / modalidade / nível."""
+    st.caption(
+        f"Curso: **{curso_nome}**. O sistema escolhe o PDF mais específico "
+        "para a turma (carga → modalidade → nível). Deixe em branco = qualquer."
+    )
+
+    existentes = listar_por_curso(curso_id, so_ativos=True)
+    if existentes:
+        st.markdown("#### Variantes ativas")
+        for row in existentes:
+            c1, c2 = st.columns([4, 1])
+            with c1:
+                st.markdown(f"**{rotulo_variante(row)}**")
+                st.caption(row.get("nome_arquivo") or row.get("pdf_url") or "")
+            with c2:
+                if st.button(
+                    "Remover",
+                    key=f"del_cp_{row.get('id')}",
+                    use_container_width=True,
+                ):
+                    try:
+                        desativar_conteudo(str(row["id"]))
+                        st.success("Removido.")
+                        st.rerun()
+                    except Exception as e:
+                        st.error(str(e))
+            if row.get("pdf_url"):
+                st.markdown(f"[Abrir PDF]({row['pdf_url']})")
+            st.divider()
+    else:
+        st.info("Nenhum verso cadastrado ainda para este curso.")
+
+    st.markdown("#### Nova variante")
+    pdf = st.file_uploader(
+        "PDF do verso (1 página recomendada)",
+        type=["pdf"],
+        key=f"up_cp_{curso_id}",
+    )
+    col_a, col_b, col_c = st.columns(3)
+    with col_a:
+        carga_n = st.number_input(
+            "Carga (horas)",
+            min_value=0,
+            max_value=200,
+            value=0,
+            step=1,
+            help="0 = qualquer carga",
+            key=f"cp_carga_{curso_id}",
+        )
+    with col_b:
+        mod_opts = ["(qualquer)"] + MODALIDADES
+        mod = st.selectbox(
+            "Modalidade",
+            options=mod_opts,
+            index=0,
+            key=f"cp_mod_{curso_id}",
+        )
+    with col_c:
+        niv_opts = ["(qualquer)"] + NIVEIS
+        niv = st.selectbox(
+            "Nível",
+            options=niv_opts,
+            index=0,
+            key=f"cp_niv_{curso_id}",
+        )
+
+    if st.button("Salvar verso", type="primary", key=f"cp_save_{curso_id}"):
+        if pdf is None:
+            st.warning("Selecione um PDF.")
+        else:
+            try:
+                url, path = upload_pdf(pdf, curso_id)
+                carga_txt = f"{int(carga_n)} Horas" if carga_n and carga_n > 0 else None
+                inserir_conteudo(
+                    curso_id=curso_id,
+                    pdf_url=url,
+                    pdf_path=path,
+                    nome_arquivo=getattr(pdf, "name", None),
+                    carga_horaria=carga_txt,
+                    modalidade=None if mod.startswith("(qualquer)") else mod,
+                    nivel=None if niv.startswith("(qualquer)") else niv,
+                )
+                st.success("Verso cadastrado.")
+                st.rerun()
+            except Exception as e:
+                st.error(str(e))
+                st.info(
+                    "Confirme se a tabela `conteudos_programaticos` e o bucket "
+                    "`conteudos-programaticos` existem no Supabase."
+                )
 
 
 tab_listar, tab_cadastrar = st.tabs(["Cursos cadastrados", "Novo curso"])
@@ -176,6 +279,14 @@ with tab_listar:
                                     cid, nome, sigla, normativa, dizeres_aluno,
                                     dizeres_empresa, exige_atestado, prazo_validade_anos,
                                 )
+                            if st.button(
+                                "Verso PDF",
+                                key=f"cp_curso_{cid}",
+                                icon=":material/picture_as_pdf:",
+                                width="stretch",
+                                help="Conteúdo programático no verso do certificado",
+                            ):
+                                modal_conteudo_programatico(cid, nome)
                             if st.button(
                                 "Desativar" if ativo else "Reativar",
                                 key=f"ativo_curso_{cid}",
