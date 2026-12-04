@@ -16,15 +16,22 @@ import streamlit as st
 
 from src.config.database import supabase
 from src.utils.cursos_helpers import (
-    cpf_valido,
     eh_curso_bombeiro,
     formatar_cpf,
-    somente_digitos,
+    nome_completo_valido,
+    validar_cpf_digitado,
 )
 
 TZ = ZoneInfo("America/Sao_Paulo")
 UUID_RE = re.compile(r"^[0-9a-fA-F-]{36}$")
 SS_SUCESSO = "cad_aluno_sucesso"
+SS_ERROS = "cad_aluno_erros"
+KEY_NOME = "cad_pub_nome"
+KEY_CPF = "cad_pub_cpf"
+KEY_RG = "cad_pub_rg"
+KEY_RE = "cad_pub_re"
+KEY_TEL = "cad_pub_tel"
+KEY_EMAIL = "cad_pub_email"
 
 
 # ---------------------------------------------------------------------------
@@ -270,6 +277,10 @@ st.markdown(
 # ---------------------------------------------------------------------------
 # Formulário
 # ---------------------------------------------------------------------------
+erros_prev = st.session_state.pop(SS_ERROS, None)
+if erros_prev:
+    st.error("\n\n".join(erros_prev))
+
 with st.form("form_cadastro_publico", border=True):
     st.markdown('<div class="cad-secao">Dados obrigatórios</div>', unsafe_allow_html=True)
     st.markdown(
@@ -277,16 +288,35 @@ with st.form("form_cadastro_publico", border=True):
         "é assim que sairá no certificado.</div>",
         unsafe_allow_html=True,
     )
-    nome = st.text_input("Nome completo *", placeholder="Ex.: Maria da Silva Souza")
-    cpf = st.text_input("CPF *", placeholder="000.000.000-00", max_chars=14)
+    nome = st.text_input(
+        "Nome completo *",
+        placeholder="Ex.: Maria da Silva Souza",
+        key=KEY_NOME,
+        help="Nome e sobrenome, apenas letras.",
+    )
+    cpf = st.text_input(
+        "CPF *",
+        placeholder="000.000.000-00",
+        max_chars=14,
+        key=KEY_CPF,
+        help="Apenas números (pontos e traço opcionais).",
+    )
 
     if bombeiro:
-        rg = st.text_input("RG *", placeholder="Somente o número do RG")
-        re_aluno = st.text_input("RE *", placeholder="Número do Registro (RE)")
+        rg = st.text_input(
+            "RG *",
+            placeholder="Somente o número do RG",
+            key=KEY_RG,
+        )
+        re_aluno = st.text_input(
+            "RE *",
+            placeholder="Número do Registro (RE)",
+            key=KEY_RE,
+        )
         st.markdown('<div class="cad-secao">Opcionais</div>', unsafe_allow_html=True)
     else:
         st.markdown('<div class="cad-secao">Opcionais</div>', unsafe_allow_html=True)
-        rg = st.text_input("RG")
+        rg = st.text_input("RG", key=KEY_RG)
         re_aluno = ""
 
     data_nasc = st.date_input(
@@ -295,36 +325,55 @@ with st.form("form_cadastro_publico", border=True):
         min_value=date(1930, 1, 1),
         max_value=date.today(),
         format="DD/MM/YYYY",
+        key="cad_pub_nasc",
     )
-    telefone = st.text_input("Telefone / WhatsApp", placeholder="(11) 90000-0000")
-    email = st.text_input("E-mail", placeholder="voce@email.com")
+    telefone = st.text_input(
+        "Telefone / WhatsApp",
+        placeholder="(11) 90000-0000",
+        key=KEY_TEL,
+    )
+    email = st.text_input(
+        "E-mail",
+        placeholder="voce@email.com",
+        key=KEY_EMAIL,
+    )
 
     enviar = st.form_submit_button("Confirmar cadastro", type="primary", width="stretch")
 
 if enviar:
-    nome_ok = re.sub(r"\s+", " ", (nome or "")).strip().upper()
-    cpf_ok = somente_digitos(cpf)
+    nome_ok_flag, nome_ok, msg_nome = nome_completo_valido(nome)
+    cpf_ok_flag, cpf_ok, msg_cpf = validar_cpf_digitado(cpf)
     rg_ok = (rg or "").strip().upper()
-    re_ok = (re_aluno or "").strip().upper()
+    re_ok = (re_aluno or "").strip().upper() if bombeiro else ""
     email_ok = (email or "").strip().lower()
+    tel_ok = (telefone or "").strip()
 
     erros: list[str] = []
-    if len(nome_ok.split(" ")) < 2:
-        erros.append("Informe o **nome completo** (nome e sobrenome).")
-    if not cpf_ok:
-        erros.append("Informe o **CPF**.")
-    elif not cpf_valido(cpf_ok):
-        erros.append("**CPF inválido.** Confira os números.")
+    limpar: list[str] = []
+
+    if not nome_ok_flag:
+        erros.append(msg_nome)
+        limpar.append(KEY_NOME)
+    if not cpf_ok_flag:
+        erros.append(msg_cpf)
+        limpar.append(KEY_CPF)
     if bombeiro:
         if not rg_ok:
             erros.append("Informe o **RG**.")
+            limpar.append(KEY_RG)
         if not re_ok:
             erros.append("Informe o **RE**.")
+            limpar.append(KEY_RE)
     if email_ok and not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email_ok):
         erros.append("**E-mail inválido.**")
+        limpar.append(KEY_EMAIL)
 
     if erros:
-        st.error("\n\n".join(erros))
+        # Limpa somente os campos com erro; mantém o restante preenchido
+        for k in limpar:
+            st.session_state[k] = ""
+        st.session_state[SS_ERROS] = erros
+        st.rerun()
     else:
         dados = {
             "name": nome_ok,
@@ -332,12 +381,16 @@ if enviar:
             "rg": rg_ok or None,
             "re": re_ok or None,
             "email": email_ok or None,
-            "phone": (telefone or "").strip() or None,
+            "phone": tel_ok or None,
             "data_nasc": data_nasc.isoformat() if data_nasc else None,
         }
         try:
             with st.spinner("Salvando…"):
                 nome_salvo, ja = salvar_cadastro(turma, dados)
+            # Limpa o formulário após sucesso
+            for k in (KEY_NOME, KEY_CPF, KEY_RG, KEY_RE, KEY_TEL, KEY_EMAIL):
+                st.session_state.pop(k, None)
+            st.session_state.pop(SS_ERROS, None)
             st.session_state[SS_SUCESSO] = {
                 "nome": nome_salvo,
                 "cpf": formatar_cpf(cpf_ok),
