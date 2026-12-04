@@ -390,7 +390,7 @@ def resolver_ou_criar_empresa(
         return None, f"Falha ao criar empresa: {e}", False
 
 
-def resolver_curso(
+def _resolver_curso_raw(
     linha: dict,
     by_sigla: dict[str, dict],
     by_nome: dict[str, dict],
@@ -409,7 +409,7 @@ def resolver_curso(
     return None, f"Curso não encontrado: {ref}"
 
 
-def resolver_instrutor(
+def _resolver_instrutor_raw(
     nome: str,
     cache: dict[str, dict],
     fallback: dict | None,
@@ -465,6 +465,20 @@ def resolver_ct(
             return None, _inativo(fallback)
         return fallback, None
     return None, "CT não informado e nenhum padrão disponível"
+
+
+def resolver_curso(linha: dict, by_sigla: dict[str, dict], by_nome: dict[str, dict]):
+    curso, err = _resolver_curso_raw(linha, by_sigla, by_nome)
+    if curso and curso.get("ativo") is False:
+        return None, f"Curso {curso.get('name')} está desativado; reative-o para incluir novas turmas"
+    return curso, err
+
+
+def resolver_instrutor(nome: str, cache: dict[str, dict], fallback: dict | None):
+    inst, err = _resolver_instrutor_raw(nome, cache, fallback)
+    if inst and inst.get("is_active") is False:
+        return None, f"Instrutor {inst.get('name')} está inativo; reative-o para incluir novas turmas"
+    return inst, err
 
 
 def montar_titulo(linha: dict, curso: dict) -> str:
