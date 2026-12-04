@@ -15,6 +15,7 @@ from urllib.request import Request, urlopen
 from jinja2 import Environment, FileSystemLoader
 from weasyprint import CSS, HTML
 from src.utils.pdf_assets import comprimir_pdf, empresa_e_particular, rotulo_registro_profissional
+from src.utils.conteudo_programatico import resolver_conteudo_programatico, sanitizar_html
 
 _FUNDO_DEFAULT = (
     "https://vesgrrejcehseygchigh.supabase.co/storage/v1/object/public/logos/"
@@ -179,6 +180,15 @@ def _preparar_assets(
         else:
             dizeres += "."
 
+    cp = resolver_conteudo_programatico(
+        turma.get("curso_id"),
+        turma.get("carga_horaria"),
+        turma.get("modalidade"),
+        turma.get("nivel"),
+    )
+    cp_html = sanitizar_html((cp or {}).get("html_conteudo") if cp else "")
+    cp_titulo = ((cp or {}).get("titulo") or "").strip() if cp else ""
+
     return {
         "imagem_fundo": imagem_fundo,
         "assinatura_instrutor": assinatura_instrutor,
@@ -199,6 +209,8 @@ def _preparar_assets(
         "empresa_nome": "" if ocultar_empresa else (empresa.get("name") or ""),
         "endereco_empresa": "" if ocultar_empresa else (empresa.get("full_address") or ""),
         "curso_nome": turma.get("curso_nome") or "",
+        "conteudo_programatico": cp_html,
+        "conteudo_titulo": cp_titulo,
         "normativa": normativa or "",
         "label_re_resp": rotulo_registro_profissional((turma.get("formacao_resp_tecnico") or "").strip()),
         "label_re_instrutor": rotulo_registro_profissional((instrutor.get("formacao") or "").strip()),
@@ -246,7 +258,7 @@ def gerar_certificado_html(
             data_nasc_fmt = str(data_nasc_raw)
 
     template = _get_template(caminho_pasta_templates, "template_certificado.html")
-    return template.render( # type: ignore
+    return template.render(  # type: ignore
         IMAGEM_FUNDO=assets["imagem_fundo"],
         NOME_ALUNO=aluno.get("name") or "",
         RG_CPF=rg_cpf_str,
@@ -275,12 +287,13 @@ def gerar_certificado_html(
         DIZERES_CERTIFICADO=assets["dizeres"],
         LABEL_RE_INSTRUTOR=assets["label_re_instrutor"],
         LABEL_RE_RESP=assets["label_re_resp"],
-        
+        CONTEUDO_PROGRAMATICO=assets.get("conteudo_programatico") or "",
+        CONTEUDO_TITULO=assets.get("conteudo_titulo") or "",
     )
 
 
 def _html_para_pdf(html_str: str) -> bytes:
-    return HTML(string=html_str).write_pdf(stylesheets=[_CSS_LANDSCAPE]) # type: ignore
+    return HTML(string=html_str).write_pdf(stylesheets=[_CSS_LANDSCAPE])  # type: ignore
 
 
 def gerar_certificados_pdf(
