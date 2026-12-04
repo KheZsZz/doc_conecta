@@ -15,6 +15,7 @@ from urllib.request import Request, urlopen
 from jinja2 import Environment, FileSystemLoader
 from weasyprint import CSS, HTML
 from src.utils.pdf_assets import comprimir_pdf, empresa_e_particular, rotulo_registro_profissional
+from src.utils.conteudo_programatico import aplicar_verso_se_houver, baixar_pdf_url, resolver_para_turma
 
 _FUNDO_DEFAULT = (
     "https://vesgrrejcehseygchigh.supabase.co/storage/v1/object/public/logos/"
@@ -301,6 +302,14 @@ def gerar_certificados_pdf(
         turma, instrutor, empresa, ct, normativa, caminho_fundo
     )
 
+    verso_bytes = None
+    try:
+        row_verso = resolver_para_turma(turma)
+        if row_verso and row_verso.get("pdf_url"):
+            verso_bytes = baixar_pdf_url(str(row_verso["pdf_url"]))
+    except Exception:
+        verso_bytes = None
+
     def _um(aluno):
         html = gerar_certificado_html(
             aluno=aluno,
@@ -314,7 +323,8 @@ def gerar_certificados_pdf(
             caminho_pasta_templates=caminho_pasta_templates,
             _assets=assets,
         )
-        return _html_para_pdf(html)
+        frente = _html_para_pdf(html)
+        return aplicar_verso_se_houver(frente, turma=turma, verso_bytes=verso_bytes)
 
     from pypdf import PdfReader, PdfWriter
 
@@ -358,6 +368,14 @@ def gerar_certificados_pdf_zip(
         turma, instrutor, empresa, ct, normativa, caminho_fundo
     )
 
+    verso_bytes = None
+    try:
+        row_verso = resolver_para_turma(turma)
+        if row_verso and row_verso.get("pdf_url"):
+            verso_bytes = baixar_pdf_url(str(row_verso["pdf_url"]))
+    except Exception:
+        verso_bytes = None
+
     def _job(aluno: dict) -> tuple[str, bytes]:
         html = gerar_certificado_html(
             aluno=aluno,
@@ -371,7 +389,9 @@ def gerar_certificados_pdf_zip(
             caminho_pasta_templates=caminho_pasta_templates,
             _assets=assets,
         )
-        return _nome_pdf_certificado(aluno, turma), _html_para_pdf(html)
+        frente = _html_para_pdf(html)
+        pdf = aplicar_verso_se_houver(frente, turma=turma, verso_bytes=verso_bytes)
+        return _nome_pdf_certificado(aluno, turma), pdf
 
     if len(alunos_matriculas) >= 4:
         resultados: list[tuple[str, bytes] | None] = [None] * len(alunos_matriculas)
