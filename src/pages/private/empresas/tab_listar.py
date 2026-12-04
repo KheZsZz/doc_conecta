@@ -12,6 +12,7 @@ from src.pages.private.empresas.modal_editar import modal_editar_empresa
 
 _ICO = {
     "empresa": "M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10zm-2-8h-2v2h2v-2zm0 4h-2v2h2v-2z",
+    "grupo": "M12 12.75c1.63 0 3.07.39 4.24.9 1.08.48 1.76 1.56 1.76 2.73V18H6v-1.61c0-1.18.68-2.26 1.76-2.73 1.17-.52 2.61-.91 4.24-.91zM4 13c1.1 0 2-.9 2-2 0-1.1-.9-2-2-2s-2 .9-2 2c0 1.1.9 2 2 2zm1.13 1.1c-.37-.06-.74-.1-1.13-.1-.99 0-1.93.21-2.78.58C.48 14.9 0 15.62 0 16.43V18h4.5v-1.61c0-.83.23-1.61.63-2.29zM20 13c1.1 0 2-.9 2-2 0-1.1-.9-2-2-2s-2 .9-2 2c0 1.1.9 2 2 2zm4 3.43c0-.81-.48-1.53-1.22-1.85-.85-.37-1.79-.58-2.78-.58-.39 0-.76.04-1.13.1.4.68.63 1.46.63 2.29V18H24v-1.57zM12 6c1.66 0 3 1.34 3 3 0 1.66-1.34 3-3 3s-3-1.34-3-3c0-1.66 1.34-3 3-3z",
     "cnpj": "M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z",
     "endereco": "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z",
 }
@@ -26,12 +27,27 @@ _CSS_EMPRESA = """
   .ec-cnpj { font-variant-numeric:tabular-nums; opacity:.9; }
   .ec-end { opacity:.75; font-size:.9rem; }
   .ec-vazio { opacity:.4; font-style:italic; }
+  .ec-grupo { opacity:.85; font-weight:600; }
+  .ec-sep { opacity:.5; margin:0 .3rem; }
   /* faixa de 8px na borda direita: verde = ativa, vermelha = desativada */
-  [class*="st-key-emp_card_"] { overflow:hidden; padding-right:8px !important; }
+  [class*="st-key-emp_card_"] { padding-right:8px !important; }
   [class*="st-key-emp_card_on_"] { box-shadow: inset -8px 0 0 #1e7e34; }
   [class*="st-key-emp_card_off_"] { box-shadow: inset -8px 0 0 #c0392b; }
   [class*="st-key-emp_card_off_"] .ec-nome, [class*="st-key-emp_card_off_"] .ec-cnpj,
-  [class*="st-key-emp_card_off_"] .ec-end { opacity:.6; }
+  [class*="st-key-emp_card_off_"] .ec-end, [class*="st-key-emp_card_off_"] .ec-grupo { opacity:.6; }
+  /* botões afastados da faixa lateral */
+  [class*="st-key-emp_card_"] [data-testid="stColumn"]:last-child { padding:.3rem calc(8px + .9rem) .3rem .6rem; }
+  /* sombra + animação (padrão das demais telas), sem corte pelo card */
+  [class*="st-key-emp_card_"] .stButton > button {
+    transition: transform .15s ease, box-shadow .2s ease, filter .15s ease, background-color .15s ease !important;
+    box-shadow: 0 1px 3px rgba(0,0,0,.12);
+  }
+  [class*="st-key-emp_card_"] .stButton > button:hover {
+    transform: translateY(-1px); box-shadow: 0 4px 12px rgba(26,95,158,.28); filter: brightness(1.04);
+  }
+  [class*="st-key-emp_card_"] .stButton > button:active { transform: translateY(0); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+  [class*="st-key-emp_card_"] [class*="st-key-del_"] button { box-shadow: 0 2px 8px rgba(192,57,43,.30); }
+  [class*="st-key-emp_card_"] [class*="st-key-del_"] button:hover { box-shadow: 0 6px 16px rgba(192,57,43,.45) !important; filter: brightness(.94); }
 </style>
 """
 
@@ -51,18 +67,27 @@ def _linha(tipo: str, conteudo_html: str) -> str:
     return f'<div class="ec-l">{svg}<div>{conteudo_html}</div></div>'
 
 
-def _html_empresa(nome, unidade, cnpj, endereco) -> str:
+def _html_empresa(nome, unidade, cnpj, endereco, grupo=None) -> str:
     esc = lambda v: html.escape(str(v or "").strip())  # noqa: E731
-    un = f'<span class="ec-un">· {esc(unidade)}</span>' if (unidade or "").strip() else ""
     cnpj_f = _fmt_cnpj(cnpj)
+    un = (unidade or "").strip()
+    if cnpj_f:
+        cnpj_html = f'<span class="ec-cnpj">{esc(cnpj_f)}</span>'
+        if un:
+            cnpj_html += f'<span class="ec-sep">-</span><span class="ec-un0">{esc(un)}</span>'
+    elif un:
+        cnpj_html = f'<span class="ec-vazio">CNPJ não informado</span><span class="ec-sep">-</span>{esc(un)}'
+    else:
+        cnpj_html = '<span class="ec-vazio">CNPJ não informado</span>'
     return _CSS_EMPRESA + (
         '<div class="ec">'
-        + _linha("empresa", f'<span class="ec-nome">{esc(nome) or "Sem nome"}</span>{un}')
+        + _linha("empresa", f'<span class="ec-nome">{esc(nome) or "Sem nome"}</span>')
         + _linha(
-            "cnpj",
-            f'<span class="ec-cnpj">{esc(cnpj_f)}</span>' if cnpj_f
-            else '<span class="ec-vazio">CNPJ não informado</span>',
+            "grupo",
+            f'<span class="ec-grupo">{esc(grupo)}</span>' if (grupo or "").strip()
+            else '<span class="ec-vazio">Sem grupo empresarial</span>',
         )
+        + _linha("cnpj", cnpj_html)
         + _linha(
             "endereco",
             f'<span class="ec-end">{esc(endereco)}</span>' if (endereco or "").strip()
@@ -229,7 +254,7 @@ def render_tab_listar(grupos: list[dict]) -> None:
 
                         with col_info:
                             st.markdown(
-                                _html_empresa(nome, unidade, cnpj, endereco),
+                                _html_empresa(nome, unidade, cnpj, endereco, gnome),
                                 unsafe_allow_html=True,
                             )
 
