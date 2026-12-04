@@ -2,6 +2,12 @@ import streamlit as st
 from src.config.database import supabase
 from src.ui import cards
 from src.ui.styles import page_header
+from src.utils.conteudo_programatico import (
+    excluir_conteudo,
+    listar_por_curso,
+    rotulo_variante,
+    salvar_conteudo,
+)
 
 
 page_header("Cursos", "Cadastro e gestão dos treinamentos oferecidos.")
@@ -24,9 +30,7 @@ def _html_curso(nome, sigla, normativa, prazo, exige_atestado, dizeres_aluno, di
 
 tab_listar, tab_cadastrar = st.tabs(["Cursos cadastrados", "Novo curso"])
 
-# ==========================================
-# 1. MODAL / POPUP DE EDIÇÃO DO CURSO
-# ==========================================
+
 @st.dialog("Editar Curso", width="medium")
 def modal_editar_curso(
     curso_id,
@@ -114,6 +118,136 @@ def modal_editar_curso(
                     st.error(f"Erro ao atualizar curso: {e}")
 
 
+@st.dialog("Conteúdo programático", width="large")
+def modal_conteudos_curso(curso_id: str, nome_curso: str):
+    """Cadastro do verso do certificado (HTML) por carga / modalidade / nível."""
+    st.caption(
+        f"Curso: **{nome_curso}**. O sistema escolhe o HTML mais específico "
+        "para a turma (carga, modalidade e nível). Campos vazios = qualquer valor."
+    )
+
+    itens = listar_por_curso(curso_id)
+    if itens:
+        st.markdown("##### Variantes cadastradas")
+        for row in itens:
+            rid = row.get("id")
+            ativo = row.get("ativo", True)
+            with st.container(border=True):
+                c1, c2, c3 = st.columns([4, 1, 1])
+                with c1:
+                    st.markdown(f"**{rotulo_variante(row)}**")
+                    st.caption("Ativo" if ativo else "Inativo")
+                with c2:
+                    if st.button(
+                        "Editar",
+                        key=f"cp_ed_{rid}",
+                        use_container_width=True,
+                    ):
+                        st.session_state[f"cp_edit_{curso_id}"] = rid
+                        st.rerun()
+                with c3:
+                    if st.button(
+                        "Excluir",
+                        key=f"del_cp_{rid}",
+                        icon=":material/delete:",
+                        use_container_width=True,
+                    ):
+                        ok, msg = excluir_conteudo(str(rid))
+                        if ok:
+                            st.success(msg)
+                            st.rerun()
+                        else:
+                            st.error(msg)
+    else:
+        st.info(
+            "Nenhum conteúdo ainda. Cadastre abaixo (pode colar HTML ou enviar um arquivo .html)."
+        )
+
+    edit_id = st.session_state.get(f"cp_edit_{curso_id}")
+    atual = next((x for x in itens if str(x.get("id")) == str(edit_id)), None) if edit_id else None
+
+    st.markdown("---")
+    st.markdown("##### " + ("Editar variante" if atual else "Nova variante"))
+
+    with st.form(f"form_cp_{curso_id}_{edit_id or 'new'}"):
+        titulo = st.text_input(
+            "Título no verso (opcional)",
+            value=(atual or {}).get("titulo") or "",
+            placeholder="Ex.: Conteúdo — NR-35 8h Formação",
+        )
+        col_a, col_b, col_c = st.columns(3)
+        with col_a:
+            carga = st.text_input(
+                "Carga horária",
+                value=(atual or {}).get("carga_horaria") or "",
+                placeholder="Ex.: 8 Horas (vazio = qualquer)",
+            )
+        with col_b:
+            modalidade = st.text_input(
+                "Modalidade",
+                value=(atual or {}).get("modalidade") or "",
+                placeholder="Ex.: Presencial (vazio = qualquer)",
+            )
+        with col_c:
+            nivel = st.text_input(
+                "Nível",
+                value=(atual or {}).get("nivel") or "",
+                placeholder="Ex.: Formação (vazio = qualquer)",
+            )
+
+        html_file = st.file_uploader(
+            "Ou envie um arquivo .html",
+            type=["html", "htm"],
+            key=f"cp_up_{curso_id}_{edit_id or 'new'}",
+        )
+        default_html = (atual or {}).get("html_conteudo") or (
+            "<ul>\n  <li>Tópico 1</li>\n  <li>Tópico 2</li>\n  <li>Tópico 3</li>\n</ul>"
+        )
+        html_txt = st.text_area(
+            "HTML do conteúdo programático*",
+            value=default_html,
+            height=220,
+            help="Use listas (<ul><li>), parágrafos e títulos simples. Evite scripts.",
+        )
+        ativo = st.checkbox("Ativo", value=True if not atual else bool(atual.get("ativo", True)))
+
+        b1, b2 = st.columns(2)
+        with b1:
+            salvar = st.form_submit_button(
+                "Salvar conteúdo", type="primary", use_container_width=True
+            )
+        with b2:
+            cancelar = st.form_submit_button("Cancelar edição", use_container_width=True)
+
+        if cancelar and edit_id:
+            st.session_state.pop(f"cp_edit_{curso_id}", None)
+            st.rerun()
+
+        if salvar:
+            html_final = html_txt
+            if html_file is not None:
+                try:
+                    html_final = html_file.read().decode("utf-8", errors="replace")
+                except Exception:
+                    html_final = html_txt
+            ok, msg = salvar_conteudo(
+                curso_id=curso_id,
+                html_conteudo=html_final,
+                carga_horaria=carga,
+                modalidade=modalidade,
+                nivel=nivel,
+                titulo=titulo,
+                ativo=ativo,
+                conteudo_id=str(edit_id) if edit_id else None,
+            )
+            if ok:
+                st.session_state.pop(f"cp_edit_{curso_id}", None)
+                st.success(msg)
+                st.rerun()
+            else:
+                st.error(msg)
+
+
 with tab_listar:
     st.subheader("Cursos e treinamentos disponíveis")
 
@@ -156,7 +290,7 @@ with tab_listar:
                     with st.container(
                         border=True, key=f"curso_card_{'on' if ativo else 'off'}_{cid}"
                     ):
-                        col_info, col_acoes = st.columns([6, 2], vertical_alignment="center")
+                        col_info, col_acoes = st.columns([5.5, 2.5], vertical_alignment="center")
                         with col_info:
                             st.markdown(
                                 _html_curso(
@@ -176,6 +310,14 @@ with tab_listar:
                                     cid, nome, sigla, normativa, dizeres_aluno,
                                     dizeres_empresa, exige_atestado, prazo_validade_anos,
                                 )
+                            if st.button(
+                                "Conteúdo",
+                                key=f"cp_curso_{cid}",
+                                icon=":material/article:",
+                                help="Conteúdo programático (verso do certificado)",
+                                width="stretch",
+                            ):
+                                modal_conteudos_curso(str(cid), nome)
                             if st.button(
                                 "Desativar" if ativo else "Reativar",
                                 key=f"ativo_curso_{cid}",
