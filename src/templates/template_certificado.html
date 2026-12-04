@@ -6,7 +6,7 @@
     <style>
       @page { size: A4 landscape; margin: 0; }
       * { margin: 0; padding: 0; box-sizing: border-box; }
-      html, body { width: 297mm; height: 210mm; overflow: hidden; }
+      html, body { width: 297mm; margin: 0; padding: 0; }
 
       .pagina {
         position: relative;
@@ -14,6 +14,80 @@
         height: 210mm;
         background-color: #f5f3e8;
         font-family: "Arial", "Helvetica", sans-serif;
+        page-break-after: always;
+        overflow: hidden;
+      }
+      .pagina:last-child {
+        page-break-after: auto;
+      }
+
+      /* ---- Verso: conteúdo programático ---- */
+      .pagina-verso {
+        background-color: #f5f3e8;
+      }
+      .verso-inner {
+        position: absolute;
+        z-index: 1;
+        left: 28mm;
+        right: 20mm;
+        top: 22mm;
+        bottom: 18mm;
+        display: flex;
+        flex-direction: column;
+      }
+      .verso-cabecalho {
+        text-align: center;
+        margin-bottom: 8mm;
+        border-bottom: 1.5px solid #1a2a5e;
+        padding-bottom: 4mm;
+      }
+      .verso-titulo {
+        font-size: 14pt;
+        font-weight: 700;
+        color: #1a2a5e;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      .verso-subtitulo {
+        font-size: 11pt;
+        font-weight: 600;
+        color: #222;
+        margin-top: 3mm;
+      }
+      .verso-meta {
+        font-size: 9pt;
+        color: #444;
+        margin-top: 2mm;
+      }
+      .verso-corpo {
+        flex: 1;
+        font-size: 9.5pt;
+        color: #222;
+        line-height: 1.45;
+        text-align: left;
+        overflow: hidden;
+      }
+      .verso-corpo p { margin: 0 0 0.4em 0; }
+      .verso-corpo ul, .verso-corpo ol {
+        margin: 0.3em 0 0.6em 1.2em;
+        padding: 0;
+      }
+      .verso-corpo li { margin: 0.15em 0; }
+      .verso-corpo h1, .verso-corpo h2, .verso-corpo h3 {
+        color: #1a2a5e;
+        margin: 0.6em 0 0.3em 0;
+        font-size: 11pt;
+      }
+      .verso-corpo table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 9pt;
+        margin: 0.4em 0;
+      }
+      .verso-corpo th, .verso-corpo td {
+        border: 1px solid #c8c0a0;
+        padding: 3px 6px;
+        text-align: left;
       }
 
       .fundo {
@@ -166,8 +240,6 @@
       <img class="fundo" src="{{ IMAGEM_FUNDO }}" alt="Fundo Certificado" />
 
       <div class="conteudo">
-        <!-- <div class="linha"></div> -->
-
         <div class="texto-certificado">
           <p>Nome do aluno(a): <strong>{{ NOME_ALUNO }}</strong></p>
           {% if RG_CPF %}
@@ -258,5 +330,31 @@
         {% endif %}
       </div>
     </div>
+
+    {% if CONTEUDO_PROGRAMATICO %}
+    <div class="pagina pagina-verso">
+      {% if IMAGEM_FUNDO %}
+      <img class="fundo" src="{{ IMAGEM_FUNDO }}" alt="" style="opacity:0.12;" />
+      {% endif %}
+      <div class="verso-inner">
+        <div class="verso-cabecalho">
+          <div class="verso-titulo">Conteúdo programático</div>
+          {% if CONTEUDO_TITULO %}
+          <div class="verso-subtitulo">{{ CONTEUDO_TITULO }}</div>
+          {% elif CURSO_NOME %}
+          <div class="verso-subtitulo">{{ CURSO_NOME }}</div>
+          {% endif %}
+          <div class="verso-meta">
+            {% if CARGA_HORARIA %}Carga horária: <strong>{{ CARGA_HORARIA }}</strong>{% endif %}
+            {% if NIVEL %} · Nível: <strong>{{ NIVEL }}</strong>{% endif %}
+            {% if MODALIDADE %} · Modalidade: <strong>{{ MODALIDADE }}</strong>{% endif %}
+          </div>
+        </div>
+        <div class="verso-corpo">
+          {{ CONTEUDO_PROGRAMATICO | safe }}
+        </div>
+      </div>
+    </div>
+    {% endif %}
   </body>
 </html>
