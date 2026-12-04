@@ -1,6 +1,7 @@
 import streamlit as st
 import uuid
 from src.config.database import supabase
+from src.ui import cards
 
 st.title("Gestão de Instrutores")
 st.markdown(
@@ -24,6 +25,47 @@ def fazer_upload_assinatura(arquivo_upload, cpf: str):
     except Exception as e:
         st.error(f"Erro ao fazer upload da assinatura: {e}")
         return None
+
+
+def _fmt_cpf(cpf: str) -> str:
+    d = "".join(ch for ch in str(cpf or "") if ch.isdigit())
+    return f"{d[:3]}.{d[3:6]}.{d[6:9]}-{d[9:]}" if len(d) == 11 else str(cpf or "")
+
+
+def _fmt_fone(v) -> str:
+    d = "".join(ch for ch in str(v or "") if ch.isdigit())
+    if len(d) == 11:
+        return f"({d[:2]}) {d[2:7]}-{d[7:]}"
+    if len(d) == 10:
+        return f"({d[:2]}) {d[2:6]}-{d[6:]}"
+    return str(v or "")
+
+
+def _html_instrutor(nome, cpf, re_val, formacao, cbo, phone, email, tem_assinatura) -> str:
+    e, v = cards.esc, cards.vazio
+    cpf_html = f'<span class="dfc-mono">CPF {e(_fmt_cpf(cpf))}</span>' if cpf else v("CPF não informado")
+    if cbo:
+        cpf_html += f'<span class="dfc-sep">|</span><span class="dfc-mono">CBO {e(cbo)}</span>'
+    contato = []
+    if phone:
+        contato.append(cards.linha("telefone", f'<span class="dfc-sec">{e(_fmt_fone(phone))}</span>'))
+    if email:
+        contato.append(cards.linha("email", f'<span class="dfc-sec">{e(email)}</span>'))
+    return (
+        '<div class="dfc">'
+        + cards.linha("pessoa", f'<span class="dfc-nome">{e(nome) or "Sem nome"}</span>')
+        + cards.linha("doc", cpf_html)
+        + cards.linha("selo", f'<span class="dfc-sec">RE {e(re_val)}</span>' if re_val else v("RE não informado"))
+        + cards.linha("escola", f'<span class="dfc-sec">{e(formacao)}</span>' if formacao else v("Formação não informada"))
+        + "".join(contato)
+        + '<div class="dfc-chips">'
+        + (
+            cards.chip("caneta", "Assinatura cadastrada", "ok")
+            if tem_assinatura
+            else cards.chip("caneta", "Assinatura pendente", "no")
+        )
+        + "</div></div>"
+    )
 
 
 tab_listar, tab_cadastrar = st.tabs(["Instrutores Cadastrados", "Novo Instrutor"])
@@ -85,7 +127,7 @@ def modal_editar_instrutor(
         novo_status = st.checkbox("Instrutor Ativo", value=ativo_atual)
 
         salvar = st.form_submit_button(
-            "Salvar Alterações", type="primary", use_container_width=True
+            "Salvar Alterações", icon=":material/save:", type="primary", use_container_width=True
         )
 
         if salvar:
@@ -155,76 +197,64 @@ with tab_listar:
                 st.info("Nenhum instrutor encontrado com esse filtro.")
             else:
                 st.caption(f"Exibindo **{len(lista)}** instrutor(es).")
+                st.markdown(cards.css("instr"), unsafe_allow_html=True)
                 for i in lista:
                     iid = i.get("id")
                     nome = i.get("name", "Sem Nome")
-                    cpf = i.get("cpf", "")
+                    cpf = i.get("cpf", "") or ""
                     email = i.get("email", "")
                     phone = i.get("phone", "")
                     cbo = i.get("cbo", "")
                     re_val = i.get("re", "") or ""
                     formacao_val = i.get("formacao", "") or ""
                     assinatura = i.get("assinatura", "")
-                    is_active = i.get("is_active", True)
+                    is_active = i.get("is_active") is not False
 
-                    status_display = "**Ativo**" if is_active else "**Inativo**"
-                    cpf_fmt = (
-                        f"{cpf[:3]}.{cpf[3:6]}.{cpf[6:9]}-{cpf[9:]}"
-                        if len(cpf) == 11
-                        else cpf
-                    )
-
-                    with st.container(border=True):
-                        col_info, col_acoes = st.columns([5, 1])
-
-                        with col_info:
-                            st.markdown(f"**{nome}** — Status: {status_display}")
-
-                            detalhes = []
-                            if cpf:
-                                detalhes.append(f"**CPF:** {cpf_fmt}")
-                            if re_val:
-                                detalhes.append(f"**RE:** {re_val}")
-                            if formacao_val:
-                                detalhes.append(f"**Formação:** {formacao_val}")
-                            if cbo:
-                                detalhes.append(f"**CBO:** {cbo}")
-                            if phone:
-                                detalhes.append(f"**Tel:** {phone}")
-                            if email:
-                                detalhes.append(f"**E-mail:** {email}")
-
-                            if detalhes:
-                                st.caption(" | ".join(detalhes))
-
-                            if assinatura:
-                                st.caption("**Assinatura:** cadastrada")
-                            else:
-                                st.caption("*Sem assinatura cadastrada*")
-
-                        with col_acoes:
+                    with st.container(
+                        border=True,
+                        key=f"instr_card_{'on' if is_active else 'off'}_{iid}",
+                    ):
+                        col_ass, col_info, col_acoes = st.columns(
+                            [1.5, 4.3, 2], vertical_alignment="center"
+                        )
+                        with col_ass:
                             st.markdown(
-                                "<div style='height: 10px;'></div>",
+                                cards.caixa_imagem(assinatura, "Sem assinatura"),
                                 unsafe_allow_html=True,
                             )
+                        with col_info:
+                            st.markdown(
+                                _html_instrutor(
+                                    nome, cpf, re_val, formacao_val, cbo, phone, email,
+                                    bool(assinatura),
+                                ),
+                                unsafe_allow_html=True,
+                            )
+                        with col_acoes:
                             if st.button(
                                 "Editar",
                                 key=f"edit_instr_{iid}",
-                                help="Editar",
+                                icon=":material/edit:",
                                 use_container_width=True,
                             ):
                                 modal_editar_instrutor(
-                                    iid,
-                                    nome,
-                                    cpf,
-                                    email,
-                                    phone,
-                                    cbo,
-                                    re_val,
-                                    formacao_val,
-                                    assinatura,
-                                    is_active,
+                                    iid, nome, cpf, email, phone, cbo, re_val,
+                                    formacao_val, assinatura, is_active,
                                 )
+                            if st.button(
+                                "Desativar" if is_active else "Reativar",
+                                key=f"ativo_instr_{iid}",
+                                icon=":material/toggle_on:" if is_active else ":material/toggle_off:",
+                                help="Marcar o instrutor como inativo" if is_active else "Marcar o instrutor como ativo",
+                                use_container_width=True,
+                            ):
+                                try:
+                                    supabase.table("instrutores").update(
+                                        {"is_active": not is_active}
+                                    ).eq("id", iid).execute()
+                                    st.rerun()
+                                except Exception as e:
+                                    st.error(f"Erro ao atualizar o instrutor: {e}")
         else:
             st.info("Nenhum instrutor cadastrado no momento.")
 
@@ -264,7 +294,7 @@ with tab_cadastrar:
 
         status_instrutor = st.checkbox("Tornar instrutor ativo imediatamente", value=True)
 
-        submit_btn = st.form_submit_button("Criar Instrutor", type="primary")
+        submit_btn = st.form_submit_button("Criar Instrutor", icon=":material/person_add:", type="primary")
 
         if submit_btn:
             if not nome_instrutor.strip() or not cpf_instrutor.strip():

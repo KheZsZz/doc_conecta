@@ -1,9 +1,26 @@
 import streamlit as st
 from src.config.database import supabase
+from src.ui import cards
 from src.ui.styles import page_header
 
 
 page_header("Cursos", "Cadastro e gestão dos treinamentos oferecidos.")
+
+def _html_curso(nome, sigla, normativa, prazo, exige_atestado, dizeres_aluno, dizeres_empresa) -> str:
+    e, v = cards.esc, cards.vazio
+    sig = f'<span class="dfc-tag">{e(sigla)}</span>' if (sigla or "").strip() else ""
+    return (
+        '<div class="dfc">'
+        + cards.linha("livro", f'<span class="dfc-nome">{e(nome) or "Sem nome"}</span>{sig}')
+        + cards.linha("doc", f'<span class="dfc-sec">{e(normativa)}</span>' if normativa else v("Normativa não informada"))
+        + cards.linha("relogio", f'<span class="dfc-sec">Validade: {e(prazo)} ano(s)</span>')
+        + '<div class="dfc-chips">'
+        + cards.chip("selo", "Emite atestado" if exige_atestado else "Sem atestado", "ok" if exige_atestado else "neutro")
+        + cards.chip("doc", "Dizeres do aluno" if dizeres_aluno else "Dizeres do aluno pendentes", "ok" if dizeres_aluno else "no")
+        + cards.chip("doc", "Dizeres da empresa" if dizeres_empresa else "Dizeres da empresa pendentes", "ok" if dizeres_empresa else "no")
+        + "</div></div>"
+    )
+
 
 tab_listar, tab_cadastrar = st.tabs(["Cursos cadastrados", "Novo curso"])
 
@@ -67,7 +84,7 @@ def modal_editar_curso(
         )
 
         salvar = st.form_submit_button(
-            "Salvar alterações", type="primary", width="stretch"
+            "Salvar alterações", icon=":material/save:", type="primary", width="stretch"
         )
 
         if salvar:
@@ -124,6 +141,7 @@ with tab_listar:
                 st.info("Nenhum curso encontrado com esse filtro.")
             else:
                 st.caption(f"Exibindo **{len(lista)}** curso(s).")
+                st.markdown(cards.css("curso"), unsafe_allow_html=True)
                 for c in lista:
                     cid = c.get("id")
                     nome = c.get("name", "Sem Nome")
@@ -133,40 +151,45 @@ with tab_listar:
                     dizeres_empresa = c.get("dizeres_certificado_empresa", "")
                     exige_atestado = c.get("exige_atestado", True)
                     prazo_validade_anos = c.get("prazo_validade_anos", 1)
+                    ativo = c.get("ativo") is not False
 
-                    sigla_display = f" [{sigla}]" if sigla else ""
-
-                    with st.container(border=True):
-                        col_info, col_acoes = st.columns([5, 1])
-
+                    with st.container(
+                        border=True, key=f"curso_card_{'on' if ativo else 'off'}_{cid}"
+                    ):
+                        col_info, col_acoes = st.columns([6, 2], vertical_alignment="center")
                         with col_info:
-                            st.markdown(f"**{nome}**{sigla_display}")
-                            tags = []
-                            if normativa:
-                                tags.append(f"Normativa: {normativa}")
-                            if not exige_atestado:
-                                tags.append("Sem atestado")
-                            tags.append(f"Validade: {prazo_validade_anos} ano(s)")
-                            if tags:
-                                st.caption(" · ".join(tags))
-
+                            st.markdown(
+                                _html_curso(
+                                    nome, sigla, normativa, prazo_validade_anos,
+                                    exige_atestado, dizeres_aluno, dizeres_empresa,
+                                ),
+                                unsafe_allow_html=True,
+                            )
                         with col_acoes:
                             if st.button(
                                 "Editar",
                                 key=f"edit_curso_{cid}",
-                                help="Editar curso",
+                                icon=":material/edit:",
                                 width="stretch",
                             ):
                                 modal_editar_curso(
-                                    cid,
-                                    nome,
-                                    sigla,
-                                    normativa,
-                                    dizeres_aluno,
-                                    dizeres_empresa,
-                                    exige_atestado,
-                                    prazo_validade_anos,
+                                    cid, nome, sigla, normativa, dizeres_aluno,
+                                    dizeres_empresa, exige_atestado, prazo_validade_anos,
                                 )
+                            if st.button(
+                                "Desativar" if ativo else "Reativar",
+                                key=f"ativo_curso_{cid}",
+                                icon=":material/toggle_on:" if ativo else ":material/toggle_off:",
+                                help="Marcar o curso como desativado" if ativo else "Marcar o curso como ativo",
+                                width="stretch",
+                            ):
+                                try:
+                                    supabase.table("cursos").update(
+                                        {"ativo": not ativo}
+                                    ).eq("id", cid).execute()
+                                    st.rerun()
+                                except Exception as e:
+                                    st.error(f"Erro ao atualizar o curso: {e}")
         else:
             st.info("Nenhum curso cadastrado no momento.")
 
@@ -208,7 +231,7 @@ with tab_cadastrar:
             help="Prazo usado na data de validade das carteirinhas.",
         )
 
-        submit_btn = st.form_submit_button("Criar curso", type="primary")
+        submit_btn = st.form_submit_button("Criar curso", icon=":material/add_circle:", type="primary")
 
         if submit_btn:
             if not nome_curso.strip():
