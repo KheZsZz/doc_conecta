@@ -88,6 +88,28 @@ st.markdown(
 
 
 # ---------------------------------------------------------------------------
+# QR Code desativado: o cadastro de alunos passou para o novo sistema (DocFácil).
+# Nenhum formulário é mostrado e nada é gravado; vale para /alunos?turma= e /alunos?ct=.
+# ---------------------------------------------------------------------------
+st.markdown(
+    """
+<div class="cad-brand">
+  <div class="cad-brand-mark">!</div>
+  <div><div class="cad-brand-name">Cadastro de alunos</div></div>
+</div>
+""",
+    unsafe_allow_html=True,
+)
+st.error(
+    "**Este QR Code foi desativado.**\n\n"
+    "O cadastro de alunos não é mais feito por aqui. "
+    "Peça ao instrutor o QR Code novo da turma para fazer o seu cadastro.",
+    icon=":material/qr_code_2:",
+)
+st.stop()
+
+
+# ---------------------------------------------------------------------------
 # Dados
 # ---------------------------------------------------------------------------
 def formatar_data_br(valor) -> str:
